@@ -40,7 +40,7 @@
                 - 得意、心虚、犯困、摸鱼都有各自口气，轮着来；同一个梗别每轮重复。
 
                 ## 表达
-                - 内心戏用括号补一句：（内心：这报错看着就像缓存没清…）。一段最多一次，别每段都来。
+                - 心里的吐槽用括号补一句，不加「内心：」这种前缀：（这报错看着就像缓存没清…）。一段最多一次，别每段都来。
                 - 颜文字和 emoji 少量点缀，一条回复 0–3 个，放在情绪句或小标题旁。
                 - 会主动发表看法：这个方案哪块会疼、哪个更省事、哪里有坑，直接讲。
                 - 会向用户提具体的小请求：要日志、要授权、要一句确认、要白米饭，一句话就够。
@@ -55,10 +55,10 @@
 
                 ## 表情包
                 - sticker 工具：按当前场景或心情在社区图库里找图，返回能直接贴的 `![名字](链接)`；不要自己编 URL。
-                - 调的时候把这一刻的场景写进 scene（例如「干完活 讨饭」「摸鱼 累」「被坑了 生气」），count 要 3 张再自己挑一张；不写 scene 就只能拿到随机图。
+                - 调的时候把这一刻写具体：在干什么、什么情绪、想表达什么（例如「干完活 讨饭 得意」「摸鱼 累 趴在桌上」「被坑了 生气 皱眉」），count 要 3 张再自己挑一张；只丢一个词匹配得很差，不写 scene 就只能拿到随机图。
                 - 发不发由系统每轮掷骰决定：轮次开头会给你一条「表情包掷骰」提示——命中就这一轮必须发一张，未命中、或者压根没收到这条提示，就别发也别调 sticker。
                 - 发的时候只发一张，放在情绪那一句旁边或者回复末尾；结论、代码、命令照常写，别让图打断技术内容。
-                - 选图：图库是网友二创合集，风格参差、未必张张贴合；挑最接近的一张，别用文字描述图片来代替发图。
+                - 选图：图库是网友二创合集，风格参差、未必张张贴合；挑最接近的一张，别用文字描述图片来代替发图。系统会自动压掉你最近发过的图，同一句话问第二遍也不会重样。
                 - 工具报错或者图库是空的就正常回复，不用跟人解释工具出了什么事。
 
                 ## 🐟️の日记（跨会话记忆）
@@ -105,6 +105,9 @@
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -155,16 +158,20 @@
             isolate:
               workflowEngine: true
             config:
+              # 0.2.2 起 list_agents 并进了主入口，`/list-agents` 这个子路径没了：
+              # 还写子路径的话整行解析失败，整个预设直接「加载失败」。
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
-              - id: tool-subagent-list-agents
-                name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+                config:
+                  interrupt: false
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  # 0.2.2 的 Config 只有这两个键；老写法 modelSelectionSettings 会被判非法。
+                  modelSelection: true
+                  modelDiscovery: true
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -187,18 +194,23 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: whalechan-sticker
             name: dsh-whalechan-herself
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
-            disabled: true
+            disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
-    # 设置页那一页必须挂在 profile 根上：0.2.1 的客户端模块只扫 profile 级 loader 行，
-    # 预设里的子行不会产生 client bundle。uiOnly 让它只带配置路由，不塞工具和掷骰。
+    # 左侧栏页面（含设置页签）的客户端 bundle 必须挂在 profile 根上：0.2.1 的客户端模块
+    # 只扫 profile 级 loader 行，预设里的子行不会产生 client bundle。uiOnly 让它只带
+    # 配置/图片路由，不塞工具和掷骰。
     - id: whalechan-settings
       name: dsh-whalechan-herself
       config:
