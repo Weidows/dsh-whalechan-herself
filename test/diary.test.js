@@ -2,18 +2,21 @@
  * 🐟️の日记的测试：存储纯逻辑（§ 分隔/预算/batch 原子性）、diary 工具的
  * 写入-失败-重试回路、diary.json 路由（GET/POST/activity/405）、以及人设段快照。
  *
- * 隔离靠 WHALECHAN_MEM_HOME 指到临时目录：日记在 ~/.mem/whalechan，
- * 不归 DSH_HOME 管，测试绝不许写真 home。
+ * 隔离靠 WHALECHAN_MEM_HOME 指到临时目录：日记默认在 $DSH_HOME/whalechan-herself，
+ * 测试绝不许写真 home。
  */
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
 import {
   ENTRY_DELIMITER,
+  adoptLegacyMemHome,
   applyOperations,
+  defaultMemHome,
+  legacyMemHome,
   normalizeMemHome,
   parseEntries,
   readActivitySync,
@@ -108,6 +111,51 @@ test('renderPromptBlock：空库空串；有货带用量标题', () => {
   const block = renderPromptBlock({ diary: ['a', 'b'], master: [] })
   assert.match(block, /🐟️の日记 \[/)
   assert.doesNotMatch(block, /主人的档案/)
+})
+
+test('defaultMemHome 落在 DSH_HOME/whalechan-herself，不再用 ~/.mem/whalechan', () => {
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = join(tmpdir(), 'whalechan-dsh-home-test')
+  try {
+    assert.equal(defaultMemHome(), join(process.env.DSH_HOME, 'whalechan-herself'))
+    assert.notEqual(defaultMemHome(), legacyMemHome())
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
+})
+
+test('adoptLegacyMemHome：只补新目录缺的文件，不覆盖已有内容，表情包索引不搬', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'whalechan-adopt-'))
+  const target = join(base, 'new')
+  const legacy = join(base, 'legacy')
+  await mkdir(join(legacy, 'meme'), { recursive: true })
+  await writeFile(join(legacy, 'DIARY.md'), '老日记\n')
+  await writeFile(join(legacy, 'activity.jsonl'), '{"t":"x"}\n')
+  await writeFile(join(legacy, 'meme', 'index.json'), '{}')
+  await writeFile(join(legacy, 'meme', 'used.json'), '{"v":1,"ids":["a"]}\n')
+
+  // 新目录里已经有一份日记：它必须保住，不能被老目录覆盖
+  await mkdir(target, { recursive: true })
+  await writeFile(join(target, 'DIARY.md'), '新日记\n')
+
+  const copied = await adoptLegacyMemHome(target, legacy)
+  assert.deepEqual(copied.slice().sort(), ['activity.jsonl', join('meme', 'used.json')].sort())
+  assert.equal(await readFile(join(target, 'DIARY.md'), 'utf8'), '新日记\n', '已有文件不被覆盖')
+  assert.equal(await readFile(join(target, 'activity.jsonl'), 'utf8'), '{"t":"x"}\n', '缺的补上')
+  assert.equal(await readFile(join(target, 'meme', 'used.json'), 'utf8'), '{"v":1,"ids":["a"]}\n')
+  // 索引不搬
+  let indexExists = true
+  try { await readFile(join(target, 'meme', 'index.json'), 'utf8') } catch { indexExists = false }
+  assert.equal(indexExists, false, '表情包索引不搬，会按新版本重建')
+
+  // 再跑一次：什么都不复制
+  assert.deepEqual(await adoptLegacyMemHome(target, legacy), [])
+})
+
+test('adoptLegacyMemHome：老目录不存在时安静返回空', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'whalechan-adopt-none-'))
+  assert.deepEqual(await adoptLegacyMemHome(join(base, 'new'), join(base, 'nope')), [])
 })
 
 test('resolveMemHome：~ 展开、相对路径拒绝、env 参与解析', () => {

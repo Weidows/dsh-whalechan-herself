@@ -15,6 +15,7 @@ import {
   readChance,
   readCustomSync,
   readSettings,
+  readStickerSourcesSync,
   writeChance,
   writeSettings,
 } from '../lib/chance.js'
@@ -52,8 +53,14 @@ test('读写往返，坏 JSON 不炸', async () => {
 test('自定义设定：读写往返、截断、同步读，且写概率不会冲掉它', async () => {
   const home = await mkdtemp(join(tmpdir(), 'whalechan-custom-'))
   try {
-    assert.deepEqual(await readSettings({ home }), { chance: DEFAULT_CHANCE, custom: '', memHome: '' })
+    assert.deepEqual(await readSettings({ home }), {
+      chance: DEFAULT_CHANCE,
+      custom: '',
+      memHome: '',
+      stickerSources: ['bluefish'],
+    })
     assert.equal(readCustomSync({ home }), '')
+    assert.deepEqual(readStickerSourcesSync({ home }), ['bluefish'])
 
     await writeSettings({ custom: '  你叫阿鲸，喊我老板。\r\n别自称 AI。 ' }, { home })
     assert.equal(readCustomSync({ home }), '你叫阿鲸，喊我老板。\n别自称 AI。')
@@ -68,6 +75,31 @@ test('自定义设定：读写往返、截断、同步读，且写概率不会�
     assert.equal(normalizeCustom('x'.repeat(MAX_CUSTOM + 50)).length, MAX_CUSTOM)
     assert.equal(normalizeCustom(null), '')
     assert.equal(normalizeCustom(42), '')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('表情包来源：多选落盘、去重过滤、缺省回默认', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'whalechan-sources-'))
+  try {
+    await writeSettings({ stickerSources: ['gengjing', 'bluefish', 'gengjing', 'nope', 42] }, { home })
+    assert.deepEqual((await readSettings({ home })).stickerSources, ['gengjing', 'bluefish'])
+    assert.deepEqual(readStickerSourcesSync({ home }), ['gengjing', 'bluefish'])
+
+    // 只改概率不会冲掉来源选择
+    await writeChance(20, { home })
+    assert.deepEqual((await readSettings({ home })).stickerSources, ['gengjing', 'bluefish'])
+
+    // 空数组 = 一个来源都不启用；非法类型保持旧值
+    await writeSettings({ stickerSources: [] }, { home })
+    assert.deepEqual((await readSettings({ home })).stickerSources, [])
+    await writeSettings({ stickerSources: 'bluefish' }, { home })
+    assert.deepEqual((await readSettings({ home })).stickerSources, [])
+
+    // 手改坏的值回默认
+    await writeFile(configFile(home), JSON.stringify({ stickerSources: ['nope'] }), 'utf8')
+    assert.deepEqual((await readSettings({ home })).stickerSources, ['bluefish'])
   } finally {
     await rm(home, { recursive: true, force: true })
   }

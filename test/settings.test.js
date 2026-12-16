@@ -13,6 +13,7 @@ import { readChance, readSettings, writeChance, writeSettings } from '../lib/cha
 import { CUSTOM_SECTION, apply } from '../lib/index.js'
 
 const ROUTE = '/plugins/dsh-whalechan-herself/config.json'
+const IMAGE_ROUTE = '/plugins/dsh-whalechan-herself/meme/'
 
 function fakeRes() {
   return {
@@ -57,10 +58,14 @@ async function withRoute(chance, run) {
 
   try {
     // config.json + diary.json 两条都归 profile 根那行（config.uiOnly）。
-    assert.equal(routes.length, 2)
+    // config.json + diary.json + 本地表情包图片路由，都归 profile 根那行（config.uiOnly）。
+    assert.equal(routes.length, 3)
     const config = routes.find((route) => route.path === ROUTE)
     assert.ok(config, `必须有 ${ROUTE}`)
     assert.equal(config.kind, 'exact')
+    const images = routes.find((route) => route.path === IMAGE_ROUTE)
+    assert.ok(images, `必须有 ${IMAGE_ROUTE}`)
+    assert.equal(images.kind, 'prefix')
     await run(config.handler, home)
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME
@@ -74,7 +79,11 @@ test('GET 读当前设置', async () => {
     const res = fakeRes()
     await handler({ method: 'GET' }, res)
     assert.equal(res.status, 200)
-    assert.deepEqual(res.body, { ok: true, chance: 45, custom: '', memHome: '' })
+    assert.equal(res.body.chance, 45)
+    assert.equal(res.body.custom, '')
+    assert.equal(res.body.memHome, '')
+    assert.deepEqual(res.body.stickerSources, ['bluefish'])
+    assert.deepEqual(res.body.stickerSourceOptions.map((o) => o.id), ['bluefish', 'gengjing'])
   })
 })
 
@@ -82,13 +91,35 @@ test('POST 落盘并钳在 0-100', async () => {
   await withRoute(30, async (handler, home) => {
     const ok = fakeRes()
     await handler(postReq('{"chance":"55"}'), ok)
-    assert.deepEqual(ok.body, { ok: true, chance: 55, custom: '', memHome: '' })
+    assert.equal(ok.body.chance, 55)
+    assert.equal(ok.body.custom, '')
+    assert.equal(ok.body.memHome, '')
+    assert.deepEqual(ok.body.stickerSources, ['bluefish'])
     assert.equal(await readChance({ home }), 55)
 
     const over = fakeRes()
     await handler(postReq('{"chance":999}'), over)
     assert.equal(over.body.chance, 100)
     assert.equal(await readChance({ home }), 100)
+  })
+})
+
+test('POST 保存多选表情包来源，非法项丢弃，空数组代表全关', async () => {
+  await withRoute(30, async (handler, home) => {
+    const saved = fakeRes()
+    await handler(postReq('{"stickerSources":["gengjing","bluefish","nope"]}'), saved)
+    assert.deepEqual(saved.body.stickerSources, ['gengjing', 'bluefish'])
+    assert.deepEqual((await readSettings({ home })).stickerSources, ['gengjing', 'bluefish'])
+
+    const none = fakeRes()
+    await handler(postReq('{"stickerSources":[]}'), none)
+    assert.deepEqual(none.body.stickerSources, [])
+
+    // 只存概率不会把来源选择冲回默认
+    const chanceOnly = fakeRes()
+    await handler(postReq('{"chance":50}'), chanceOnly)
+    assert.equal(chanceOnly.body.chance, 50)
+    assert.deepEqual(chanceOnly.body.stickerSources, [])
   })
 })
 
@@ -109,7 +140,10 @@ test('POST 存自定义设定，且只发 chance 时不冲掉它', async () => {
 test('自定义设定注册成人设段，挂在 persona 后缀前一位并现读文件', async () => {
   const home = await mkdtemp(join(tmpdir(), 'whalechan-section-'))
   const previous = process.env.DSH_HOME
+  const previousMem = process.env.WHALECHAN_MEM_HOME
   process.env.DSH_HOME = home
+  // 日记段读的是真机上的数据目录：指到空目录，免得本机有日记就把「空段丢掉」测翻。
+  process.env.WHALECHAN_MEM_HOME = join(home, 'mem')
   try {
     const sections = []
     const systemPrompt = {
@@ -146,6 +180,8 @@ test('自定义设定注册成人设段，挂在 persona 后缀前一位并现�
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previous
+    if (previousMem === undefined) delete process.env.WHALECHAN_MEM_HOME
+    else process.env.WHALECHAN_MEM_HOME = previousMem
     await rm(home, { recursive: true, force: true })
   }
 })
