@@ -3,7 +3,7 @@
  * 这里用假的 window + 假 react 把它跑一遍，确认三件事：
  *   1. 注册的 id 和 package.json 的 name 一致（不一致宿主就接不上）；
  *   2. 不是 ESM（真正的 bundle 里不能有 import/export）；
- *   3. apply() 真的往 settings.section 里塞了一页「鲸鱼娘」。
+ *   3. apply() 只挂左侧栏「🐟鲸鱼娘」面板，设置已经并入同一个面板，不再有独立设置页。
  */
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -29,6 +29,11 @@ test('bundle 不是 ESM，且 id 与包名一致', () => {
   // persona 要两段：prefix 装身份，suffix 落在系统提示最后一段——收尾格式靠尾部位置才压得住。
   assert.match(patch, /^\s+suffix: \|$/m)
   assert.match(patch, /进度小结/)
+  // 设置页要有「表情包来源」多选（复选框），不是单选框/下拉。
+  assert.match(source, /表情包来源/)
+  assert.match(source, /type: 'checkbox'/)
+  // 设置并入左侧栏面板，不再往 settings.section 挂独立设置页。
+  assert.doesNotMatch(source, /settings\.section/)
 
   let captured
   new Function('window', source)({ __ModuleLoader__: { load: (entry) => (captured = entry) } })
@@ -36,7 +41,7 @@ test('bundle 不是 ESM，且 id 与包名一致', () => {
   assert.equal(typeof captured.factory, 'function')
 })
 
-test('apply 往 settings.section 注册一页「鲸鱼娘」', () => {
+test('apply 注册左侧栏合并面板（日记/档案/设置），不再单独挂设置页', () => {
   let captured
   new Function('window', source)({ __ModuleLoader__: { load: (entry) => (captured = entry) } })
 
@@ -44,6 +49,7 @@ test('apply 往 settings.section 注册一页「鲸鱼娘」', () => {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useState: (value) => [value, () => {}],
     useEffect: () => {},
+    useCallback: (fn) => fn,
   }
   const mod = captured.factory((name) => {
     if (name === 'react') return React
@@ -63,18 +69,26 @@ test('apply 往 settings.section 注册一页「鲸鱼娘」', () => {
 
   mod.apply({ get: (name) => (name === 'slots' ? slots : undefined) })
 
-  assert.deepEqual(injected, ['settings.section'])
-  assert.equal(registered.length, 1)
-  const { decl, component } = registered[0]
-  assert.equal(decl.name, 'settings.section')
-  assert.equal(decl.id, 'whalechan')
-  assert.equal(decl.label, '鲸鱼娘')
-  assert.equal(typeof decl.order, 'number')
+  assert.deepEqual(injected, ['main', 'sidebar.panellist'])
+  assert.equal(registered.some((entry) => entry.decl.name === 'settings.section'), false)
+  assert.equal(registered.length, 2)
 
-  // component 是 () => h(Panel)，再往下叫一层才真正跑 Panel 本体。
-  const element = component()
-  assert.equal(typeof element.type, 'function')
-  assert.equal(element.type().type, 'div')
+  // 日记页必须是一个「侧栏图标 + main 面板」配对的真页面。
+  // 以前注册的是 sidebarRightTabs 的 tab 类型——没人 open 那个类型的 tab，右侧栏永远空着。
+  const page = registered.find((entry) => entry.decl.name === 'main')
+  const icon = registered.find((entry) => entry.decl.name === 'sidebar.panellist')
+  assert.ok(page, 'main 面板要注册')
+  assert.ok(icon, '侧栏图标要注册')
+  assert.equal(page.decl.key, icon.decl.id, '侧栏按钮的 id 必须指向 main 面板的 key')
+  assert.equal(icon.decl.label, '🐟鲸鱼娘')
+  assert.equal(typeof icon.decl.order, 'number')
+
+  const panel = page.component()
+  assert.equal(typeof panel.type, 'function')
+  assert.equal(panel.type().type, 'div')
+
+  const glyph = icon.component({ size: 18, active: false })
+  assert.equal(glyph.type, 'svg')
 })
 
 test('没有 slots 服务时安静退出，不炸整个页面', () => {
@@ -83,4 +97,67 @@ test('没有 slots 服务时安静退出，不炸整个页面', () => {
   const mod = captured.factory(() => ({ createElement: () => null, useState: () => [0, () => {}], useEffect: () => {} }))
   assert.doesNotThrow(() => mod.apply({}))
   assert.doesNotThrow(() => mod.apply({ get: () => undefined }))
+})
+
+test('设置页签和日记合并在同一面板里，不依赖日记数据先到', () => {
+  let captured
+  new Function('window', source)({ __ModuleLoader__: { load: (entry) => (captured = entry) } })
+
+  // 模拟当前停在「设置」页签：日记请求还没回来（data/drafts 都是 null）。
+  const states = [['settings', () => {}], [null, () => {}], [null, () => {}], ['', () => {}], [false, () => {}], [[], () => {}]]
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useState: (initial) => states.shift() ?? [initial, () => {}],
+    useEffect: () => {},
+    useCallback: (fn) => fn,
+  }
+  const mod = captured.factory((name) => {
+    if (name === 'react') return React
+    throw new Error(`bundle 不该 require ${name}`)
+  })
+  const registered = []
+  const slots = {
+    inject: (_name, run) => run(),
+    register: (decl, component) => registered.push({ decl, component }),
+  }
+  mod.apply({ get: (name) => (name === 'slots' ? slots : undefined) })
+
+  const page = registered.find((entry) => entry.decl.name === 'main')
+  const tree = page.component().type({ visible: true })
+  assert.equal(tree.type, 'div')
+  // 三个页签按钮都在，设置视图已挂载（只是切换显示），不会因为 diaries 为 null 崩掉。
+  const text = JSON.stringify(tree)
+  assert.match(text, /🐟️の日记/)
+  assert.match(text, /主人的档案/)
+  assert.match(text, /设置/)
+  // 设置页签内容以子组件挂载（active=true），视图切换为显示；日记区隐藏。
+  assert.match(text, /"active":true/)
+  assert.match(text, /"display":"block"/)
+})
+
+test('预设里的行都还能解析：一行坏了整个预设就是「加载失败」', () => {
+  // 0.2.2 把 list_agents 并进主入口，`/list-agents` 子路径没了。
+  assert.doesNotMatch(patch, /name:\s*'@deepseek-ai\/dsh-tool-subagent-control\//)
+  // 0.2.2 的 tool-subagent Config 只有 modelSelection / modelDiscovery。
+  assert.doesNotMatch(patch, /^\s+modelSelectionSettings:/m)
+  assert.match(patch, /^\s+modelDiscovery: true$/m)
+  // 0.3.0 的 standard 预设新增了 tool-cordis / tool-document，并给 skill-filesystem
+  // 加了内置 skills 目录；缺了它们鲸鱼娘会比标准模式少能力。
+  assert.match(patch, /^\s+- id: tool-cordis$/m)
+  assert.match(patch, /^\s+- id: tool-document$/m)
+  assert.match(patch, /name: '@deepseek-ai\/dsh-skill-filesystem'/m)
+  assert.match(patch, /^\s+customSkillDirs:$/m)
+  // 0.3.0 的 tool-fs.applyPatch 默认跟随 edit（标准模式开 apply_patch），不要再钉死 false。
+  assert.doesNotMatch(patch, /^\s+applyPatch: false$/m)
+  // 0.3.0 的 standard 把 subagent-control 的 interrupt 关了，plugin-manager 工具按 profileContext 决定是否启用。
+  assert.match(patch, /^\s+interrupt: false$/m)
+  assert.match(patch, /disabled: !!js "!ctx\.get\('profileContext'\)"/)
+  // 每个行名要么是 cordis:group，要么是本包，要么是 @deepseek-ai/ 下的裸包名（不带子路径）。
+  const names = [...patch.matchAll(/^\s*-\s*id:\s*\S+\s*\n\s+name:\s*'?([^'\n]+)'?\s*$/gm)].map((m) => m[1].trim())
+  assert.ok(names.length > 20, '预设行不该只剩几条')
+  for (const name of names) {
+    if (name === 'cordis:group' || name === pkg.name) continue
+    // 子路径导出最容易随版本消失（`/tools` 是长期存在的那两个，其余一律不许用）。
+    assert.match(name, /^@deepseek-ai\/dsh-[a-z0-9-]+(\/tools)?$/, `行名 "${name}" 带了不认识的子路径`)
+  }
 })
