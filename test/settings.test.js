@@ -13,7 +13,7 @@ import { readChance, readSettings, writeChance, writeSettings } from '../lib/cha
 import { CUSTOM_SECTION, apply } from '../lib/index.js'
 
 const ROUTE = '/plugins/dsh-whalechan-herself/config.json'
-const IMAGE_ROUTE = '/plugins/dsh-whalechan-herself/meme/'
+const IMAGE_ROUTE = '/plugins/dsh-whalechan-herself/meme'
 
 function fakeRes() {
   return {
