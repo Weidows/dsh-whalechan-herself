@@ -21,7 +21,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/stickers.test.js test/image-cache.test.js test/tool.test.js test/chance.test.js test/roll.test.js test/settings.test.js test/client.test.js test/diary.test.js test/surface.test.js"
+    "test": "node --test test/stickers.test.js test/image-cache.test.js test/tool.test.js test/chance.test.js test/roll.test.js test/settings.test.js test/client.test.js test/diary.test.js test/surface.test.js test/usage.test.js"
   },
   "keywords": [
     "dsh",

@@ -57,12 +57,15 @@ async function withRoute(chance, run) {
   )
 
   try {
-    // config.json + diary.json 两条都归 profile 根那行（config.uiOnly）。
-    // config.json + diary.json + 本地表情包图片路由，都归 profile 根那行（config.uiOnly）。
-    assert.equal(routes.length, 3)
+    // config.json + usage.json + diary.json 三条都归 profile 根那行（config.uiOnly）。
+    // config.json + usage.json + diary.json + 本地表情包图片路由，都归 profile 根那行（config.uiOnly）。
+    assert.equal(routes.length, 4)
     const config = routes.find((route) => route.path === ROUTE)
     assert.ok(config, `必须有 ${ROUTE}`)
     assert.equal(config.kind, 'exact')
+    const usage = routes.find((route) => route.path === '/plugins/dsh-whalechan-herself/usage.json')
+    assert.ok(usage, '必须有 usage.json')
+    assert.equal(usage.kind, 'exact')
     const images = routes.find((route) => route.path === IMAGE_ROUTE)
     assert.ok(images, `必须有 ${IMAGE_ROUTE}`)
     assert.equal(images.kind, 'prefix')
