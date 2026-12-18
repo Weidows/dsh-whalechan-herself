@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1120" viewBox="0 0 880 1120" role="img" aria-label="DeepSeek Harness 上下文开销对比">
+<title>DeepSeek Harness 上下文开销对比（典型估算）</title>
+<rect width="880" height="1120" fill="#0d1117"/>
+<text x="24" y="40" font-size="22" fill="#e6edf3" font-weight="700" text-anchor="start">DeepSeek Harness · 上下文开销对比</text>
+<text x="24" y="62" font-size="11" fill="#8b949e" font-weight="400" text-anchor="start">典型估算，非公平跑分；每次请求的实际值随 DSH 版本、已装插件、技能 / AGENTS 长度与模型窗口浮动</text>
+<text x="856" y="40" font-size="11" fill="#8b949e" font-weight="400" text-anchor="end">鲸鱼娘预设 · 公开估算</text>
+<rect x="20" y="88" width="840" height="190" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="36" y="114" font-size="14" fill="#e6edf3" font-weight="700" text-anchor="start">起步上下文</text>
+<text x="116.0" y="114" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">每次请求固定带上的前缀 · K token</text>
+<text x="36" y="147" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">鲸鱼娘（本插件）</text>
+<text x="36" y="159" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">20 工具 + 默认 MCP</text>
+<rect x="190" y="141" width="570" height="10" rx="5" fill="#21262d"/>
+<rect x="361.0" y="141" width="114.0" height="10" rx="5" fill="#4f8cff" opacity="0.9"/>
+<text x="844" y="150" font-size="12" fill="#e6edf3" font-weight="600" text-anchor="end">18–30K</text>
+<text x="36" y="178" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">PTC 预设</text>
+<text x="36" y="190" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">run_code 打包工具调用</text>
+<rect x="190" y="172" width="570" height="10" rx="5" fill="#21262d"/>
+<rect x="570.0" y="172" width="142.5" height="10" rx="5" fill="#f59e0b" opacity="0.9"/>
+<text x="844" y="181" font-size="12" fill="#e6edf3" font-weight="600" text-anchor="end">40–55K</text>
+<text x="36" y="209" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">Pi</text>
+<text x="36" y="221" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">4 个基础工具 · 极简</text>
+<rect x="190" y="203" width="570" height="10" rx="5" fill="#21262d"/>
+<rect x="209.0" y="203" width="28.5" height="10" rx="5" fill="#34d399" opacity="0.9"/>
+<text x="844" y="212" font-size="12" fill="#e6edf3" font-weight="600" text-anchor="end">2–5K</text>
+<text x="36" y="240" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">Hermes</text>
+<text x="36" y="252" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">模型路由 + 按需挂工具</text>
+<rect x="190" y="234" width="570" height="10" rx="5" fill="#21262d"/>
+<rect x="332.5" y="234" width="142.5" height="10" rx="5" fill="#a78bfa" opacity="0.9"/>
+<text x="844" y="243" font-size="12" fill="#e6edf3" font-weight="600" text-anchor="end">15–30K</text>
+<rect x="20" y="290" width="840" height="174" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="36" y="316" font-size="14" fill="#e6edf3" font-weight="700" text-anchor="start">每一步新增</text>
+<text x="116.0" y="316" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">K token / 步 · 估算范围</text>
+<text x="36" y="349" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">鲸鱼娘（本插件）</text>
+<text x="36" y="361" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">20 工具 + 默认 MCP</text>
+<rect x="190" y="343" width="570" height="10" rx="5" fill="#21262d"/>
+<rect x="285.0" y="343" width="190.0" height="10" rx="5" fill="#4f8cff" opacity="0.9"/>
+<text x="844" y="352" font-size="12" fill="#e6edf3" font-weight="600" text-anchor="end">0.4–1.2K</text>
+<text x="36" y="378" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">PTC 预设</text>
+<text x="36" y="390" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">run_code 打包工具调用</text>
+<rect x="190" y="372" width="570" height="10" rx="5" fill="#21262d"/>
+<rect x="475.0" y="372" width="190.0" height="10" rx="5" fill="#f59e0b" opacity="0.9"/>
+<text x="844" y="381" font-size="12" fill="#e6edf3" font-weight="600" text-anchor="end">1.2–2K</text>
+<text x="36" y="407" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">Pi</text>
+<text x="36" y="419" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">4 个基础工具 · 极简</text>
+<rect x="190" y="401" width="570" height="10" rx="5" fill="#21262d"/>
+<rect x="237.5" y="401" width="166.25" height="10" rx="5" fill="#34d399" opacity="0.9"/>
+<text x="844" y="410" font-size="12" fill="#e6edf3" font-weight="600" text-anchor="end">&lt;1K</text>
+<text x="36" y="436" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">Hermes</text>
+<text x="36" y="448" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">模型路由 + 按需挂工具</text>
+<rect x="190" y="430" width="570" height="10" rx="5" fill="#21262d"/>
+<rect x="380.0" y="430" width="47.5" height="10" rx="5" fill="#a78bfa" opacity="0.9"/>
+<text x="844" y="439" font-size="12" fill="#e6edf3" font-weight="600" text-anchor="end">0.8–1K</text>
+<rect x="20" y="476" width="840" height="188" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="36" y="502" font-size="14" fill="#e6edf3" font-weight="700" text-anchor="start">压缩何时触发</text>
+<text x="130.0" y="502" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">1M 窗口示意 · 竖线为触发点，浅红区为触发后的区间</text>
+<text x="36" y="538" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">鲸鱼娘（本插件）</text>
+<rect x="190" y="529" width="470" height="10" rx="5" fill="#21262d"/>
+<rect x="190" y="529" width="235.0" height="10" rx="5" fill="rgba(239,68,68,.22)"/>
+<rect x="425.0" y="529" width="235.0" height="10" rx="5" fill="rgba(239,68,68,.12)"/>
+<rect x="190" y="529" width="235.0" height="10" rx="5" fill="#4f8cff" opacity="0.45"/>
+<line x1="425.0" y1="525" x2="425.0" y2="543" stroke="#4f8cff" stroke-width="2" opacity="1"/>
+<text x="674" y="538" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">50% 触发 · 约 500K · 留 25K</text>
+<text x="36" y="568" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">PTC 预设</text>
+<rect x="190" y="559" width="470" height="10" rx="5" fill="#21262d"/>
+<rect x="190" y="559" width="376.0" height="10" rx="5" fill="rgba(239,68,68,.22)"/>
+<rect x="566.0" y="559" width="94.0" height="10" rx="5" fill="rgba(239,68,68,.12)"/>
+<rect x="190" y="559" width="376.0" height="10" rx="5" fill="#f59e0b" opacity="0.45"/>
+<line x1="566.0" y1="555" x2="566.0" y2="573" stroke="#f59e0b" stroke-width="2" opacity="1"/>
+<text x="674" y="568" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">80% 触发 · 约 800K · 留 160K</text>
+<text x="36" y="598" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">Hermes</text>
+<rect x="190" y="589" width="470" height="10" rx="5" fill="#21262d"/>
+<rect x="190" y="589" width="235.0" height="10" rx="5" fill="rgba(239,68,68,.22)"/>
+<rect x="425.0" y="589" width="235.0" height="10" rx="5" fill="rgba(239,68,68,.12)"/>
+<rect x="190" y="589" width="235.0" height="10" rx="5" fill="#a78bfa" opacity="0.45"/>
+<line x1="425.0" y1="585" x2="425.0" y2="603" stroke="#a78bfa" stroke-width="2" opacity="1"/>
+<text x="674" y="598" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">50% 触发 · 约 500K · 留 25K</text>
+<text x="36" y="628" font-size="12.5" fill="#e6edf3" font-weight="600" text-anchor="start">Pi</text>
+<rect x="190" y="619" width="470" height="10" rx="5" fill="#21262d"/>
+<rect x="190" y="619" width="84.6" height="10" rx="5" fill="#34d399" opacity="0.45"/>
+<text x="674" y="628" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">无重型内建压缩 · 依靠小上下文</text>
+<rect x="20" y="676" width="840" height="128" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="36" y="702" font-size="14" fill="#e6edf3" font-weight="700" text-anchor="start">模型工具入口</text>
+<text x="130.0" y="702" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">模型实际看到的工具数量</text>
+<rect x="36.0" y="706" width="196.0" height="86" rx="8" fill="rgba(79,140,255,.08)" stroke="rgba(128,128,128,.22)" stroke-width="1"/>
+<rect x="36.0" y="707" width="3" height="84" rx="1.5" fill="#4f8cff"/>
+<text x="48.0" y="730" font-size="11" fill="#8b949e" font-weight="400" text-anchor="start">鲸鱼娘（本插件）</text>
+<text x="48.0" y="758" font-size="18" fill="#4f8cff" font-weight="700" text-anchor="start">20+</text>
+<text x="81.7" y="758" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">常用工具 + MCP</text>
+<text x="48.0" y="782" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">1–2 次 / 步 · 技能 ≤150 字</text>
+<rect x="240.0" y="706" width="196.0" height="86" rx="8" fill="rgba(128,128,128,.035)" stroke="rgba(128,128,128,.22)" stroke-width="1"/>
+<rect x="240.0" y="707" width="3" height="84" rx="1.5" fill="#f59e0b"/>
+<text x="252.0" y="730" font-size="11" fill="#8b949e" font-weight="400" text-anchor="start">PTC 预设</text>
+<text x="252.0" y="758" font-size="22" fill="#f59e0b" font-weight="700" text-anchor="start">1</text>
+<text x="268.1" y="758" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">个 run_code 入口</text>
+<text x="252.0" y="782" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">2–4 次打包 / 步 · 技能 ≤500 字</text>
+<rect x="444.0" y="706" width="196.0" height="86" rx="8" fill="rgba(128,128,128,.035)" stroke="rgba(128,128,128,.22)" stroke-width="1"/>
+<rect x="444.0" y="707" width="3" height="84" rx="1.5" fill="#34d399"/>
+<text x="456.0" y="730" font-size="11" fill="#8b949e" font-weight="400" text-anchor="start">Pi</text>
+<text x="456.0" y="758" font-size="22" fill="#34d399" font-weight="700" text-anchor="start">4</text>
+<text x="472.1" y="758" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">个基础工具</text>
+<text x="456.0" y="782" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">1 次 / 步 · 技能懒加载</text>
+<rect x="648.0" y="706" width="196.0" height="86" rx="8" fill="rgba(128,128,128,.035)" stroke="rgba(128,128,128,.22)" stroke-width="1"/>
+<rect x="648.0" y="707" width="3" height="84" rx="1.5" fill="#a78bfa"/>
+<text x="660.0" y="730" font-size="11" fill="#8b949e" font-weight="400" text-anchor="start">Hermes</text>
+<text x="660.0" y="758" font-size="22" fill="#a78bfa" font-weight="700" text-anchor="start">按需</text>
+<text x="708.0" y="758" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">挂载工具</text>
+<text x="660.0" y="782" font-size="9.5" fill="#8b949e" font-weight="400" text-anchor="start">1–2 次 / 步 · 技能按需</text>
+<rect x="20" y="842" width="840" height="216" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+<text x="36" y="868" font-size="14" fill="#e6edf3" font-weight="700" text-anchor="start">本插件实改（相对 standard 默认）</text>
+<text x="276.9999999999999" y="868" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">暗轨 = 改前，彩条 = 改后 · 典型估算</text>
+<text x="36" y="924" font-size="12" fill="#e6edf3" font-weight="500" text-anchor="start">工具 schema</text>
+<rect x="190" y="918" width="360" height="10" rx="5" fill="rgba(128,128,128,.24)"/>
+<rect x="190" y="918" width="173.88" height="10" rx="5" fill="#4f8cff"/>
+<text x="566" y="925" font-size="10.5" fill="#e6edf3" font-weight="400" text-anchor="start">88.2KB → 42.6KB</text>
+<rect x="803.5" y="913" width="40.5" height="16" rx="8" fill="rgba(34,197,94,.14)"/>
+<text x="823.75" y="925" font-size="10" fill="#22c55e" font-weight="700" text-anchor="middle">−52%</text>
+<text x="36" y="944" font-size="12" fill="#e6edf3" font-weight="500" text-anchor="start">系统提示段</text>
+<rect x="190" y="938" width="360" height="10" rx="5" fill="rgba(128,128,128,.24)"/>
+<rect x="190" y="938" width="112.05" height="10" rx="5" fill="#4f8cff"/>
+<text x="566" y="945" font-size="10.5" fill="#e6edf3" font-weight="400" text-anchor="start">34.7KB → 10.8KB</text>
+<rect x="803.5" y="933" width="40.5" height="16" rx="8" fill="rgba(34,197,94,.14)"/>
+<text x="823.75" y="945" font-size="10" fill="#22c55e" font-weight="700" text-anchor="middle">−69%</text>
+<text x="36" y="964" font-size="12" fill="#e6edf3" font-weight="500" text-anchor="start">技能目录</text>
+<rect x="190" y="958" width="360" height="10" rx="5" fill="rgba(128,128,128,.24)"/>
+<rect x="190" y="958" width="53.68" height="10" rx="5" fill="#4f8cff"/>
+<text x="566" y="965" font-size="10.5" fill="#e6edf3" font-weight="400" text-anchor="start">38.9KB → 5.8KB</text>
+<rect x="803.5" y="953" width="40.5" height="16" rx="8" fill="rgba(34,197,94,.14)"/>
+<text x="823.75" y="965" font-size="10" fill="#22c55e" font-weight="700" text-anchor="middle">−85%</text>
+<text x="36" y="984" font-size="12" fill="#e6edf3" font-weight="500" text-anchor="start">压缩后保留尾部</text>
+<rect x="190" y="978" width="360" height="10" rx="5" fill="rgba(128,128,128,.24)"/>
+<rect x="190" y="978" width="56.25" height="10" rx="5" fill="#4f8cff"/>
+<text x="566" y="985" font-size="10.5" fill="#e6edf3" font-weight="400" text-anchor="start">160K → 25K</text>
+<rect x="803.5" y="973" width="40.5" height="16" rx="8" fill="rgba(34,197,94,.14)"/>
+<text x="823.75" y="985" font-size="10" fill="#22c55e" font-weight="700" text-anchor="middle">−84%</text>
+<text x="36" y="1084" font-size="10.5" fill="#8b949e" font-weight="400" text-anchor="start">白线 / 实测中位与「本机实测」卡片只在安装插件后由本机会话日志计算；这里与 README 展示的是公开版本的典型估算值。</text>
+<text x="24" y="1108" font-size="9.5" fill="#6e7681" font-weight="400" text-anchor="start">dsh-whalechan-herself · 数据为估算，真实值取决于你装了什么、聊了什么</text>
+</svg>
