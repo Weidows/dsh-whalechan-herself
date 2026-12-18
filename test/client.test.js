@@ -29,6 +29,11 @@ test('bundle 不是 ESM，且 id 与包名一致', () => {
   // persona 要两段：prefix 装身份，suffix 落在系统提示最后一段——收尾格式靠尾部位置才压得住。
   assert.match(patch, /^\s+suffix: \|$/m)
   assert.match(patch, /进度小结/)
+  // 跑偏约束与图片硬规矩：只做点名的 A、任务外发现只报告不自动改；图片只能来自 sticker 返回值。
+  assert.match(patch, /任务边界（防跑偏/)
+  assert.match(patch, /不跑偏：只解决这次点名的 A/)
+  assert.match(patch, /严禁自己拼 URL/)
+  assert.match(patch, /没拿到返回值就不发图/)
   // 设置页要有「表情包来源」多选（复选框），不是单选框/下拉。
   assert.match(source, /表情包来源/)
   assert.match(source, /type: 'checkbox'/)
@@ -133,6 +138,16 @@ test('设置页签和日记合并在同一面板里，不依赖日记数据先�
   // 设置页签内容以子组件挂载（active=true），视图切换为显示；日记区隐藏。
   assert.match(text, /"active":true/)
   assert.match(text, /"display":"block"/)
+  // 侧栏面板里要有 harness 对比页签，并且对比内容包含本插件的调优项。
+  assert.match(text, /harness对比/)
+  assert.match(source, /catalogDescriptionMaxLength 500/)
+  assert.match(source, /retainTokens 25000/)
+  assert.match(source, /本插件做了哪些调优/)
+  assert.match(source, /起步上下文/)
+  assert.match(source, /每一步新增/)
+  assert.match(source, /模型工具入口/)
+  assert.match(source, /压缩何时触发/)
+  assert.match(source, /本插件实改/)
 })
 
 test('预设里的行都还能解析：一行坏了整个预设就是「加载失败」', () => {
