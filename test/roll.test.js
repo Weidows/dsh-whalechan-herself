@@ -50,6 +50,7 @@ test('命中：尾部追加一条掷骰消息', async () => {
       const rolled = decision.messages.at(-1)
       assert.equal(rolled.source.kind, KIND)
       assert.match(rolled.content[0].text, /命中/)
+      assert.match(rolled.content[0].text, /严禁使用其他图片 URL/)
     })
   } finally {
     Math.random = original
