@@ -34,6 +34,13 @@ test('bundle 不是 ESM，且 id 与包名一致', () => {
   assert.match(patch, /不跑偏：只解决这次点名的 A/)
   assert.match(patch, /严禁自己拼 URL/)
   assert.match(patch, /没拿到返回值就不发图/)
+  // 情绪理解：困惑先拆卡点、生气先安抚道歉、夸到具体、频率受控。
+  assert.match(patch, /情绪与理解（先读懂人，再给答案）/)
+  assert.match(patch, /列出 2–3 个最可能的疑问点/)
+  assert.match(patch, /先认领自己的问题、哄一句并道歉/)
+  assert.match(patch, /不空泛附和/)
+  assert.match(patch, /只在有明确情绪信号时回应/)
+  assert.match(patch, /7\. 情绪回应：/)
   // 设置页要有「表情包来源」多选（复选框），不是单选框/下拉。
   assert.match(source, /表情包来源/)
   assert.match(source, /type: 'checkbox'/)
