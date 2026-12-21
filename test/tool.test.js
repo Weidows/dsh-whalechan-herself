@@ -113,8 +113,8 @@ test('同场景连问两次不会给同一张：选过的会进 used.json 被压
   assert.notEqual(second.stickers[0].id, first.stickers[0].id)
 })
 
-test('有 webServer 时把候选图缓存到本地并返回本地路由的 markdown', async () => {
-  const { tools, memHome } = await registered({
+test('有 webServer 时也保留源站 CDN 链接，不写死 127.0.0.1（Remote 手机端才能显示）', async () => {
+  const { tools } = await registered({
     webServer: { getOrigin: () => 'http://127.0.0.1:3999/' },
   })
   const originalFetch = globalThis.fetch
@@ -131,12 +131,13 @@ test('有 webServer 时把候选图缓存到本地并返回本地路由的 markd
   try {
     const value = await tools.sticker.execute({ scene: '摸鱼', count: 1 })
     const [sticker] = value.stickers
-    assert.match(sticker.markdown, /^!\[摸鱼[^\]]*\]\(http:\/\/127\.0\.0\.1:3999\/plugins\/dsh-whalechan-herself\/meme\/[0-9a-f]{40}\.webp\)$/)
-    assert.match(sticker.preview, /^http:\/\/127\.0\.0\.1:3999\/plugins\/dsh-whalechan-herself\/meme\//)
-    assert.equal(fetched.length, 1, '候选图要预下载到本地')
-    // 第二次同一张图命中本地缓存，不再请求网络
+    assert.match(sticker.markdown, /^!\[摸鱼[^\]]*\]\(https:\/\//)
+    assert.ok(!sticker.markdown.includes('127.0.0.1'), 'markdown 不能带本机回环地址')
+    assert.ok(!sticker.preview.includes('127.0.0.1'), 'preview 也不能被改成本机地址')
+    assert.equal(fetched.length, 0, '不再为了改写链接去预下载图片')
+
     const again = await tools.sticker.execute({ scene: '摸鱼', count: 2 })
-    assert.ok(again.stickers.some((item) => item.preview.startsWith('http://127.0.0.1:3999/')), '本地缓存直接复用')
+    assert.ok(again.stickers.every((item) => !item.preview.includes('127.0.0.1')))
   } finally {
     globalThis.fetch = originalFetch
   }

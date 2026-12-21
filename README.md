@@ -33,7 +33,7 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 - **表情包来源**：左侧栏「🐟鲸鱼娘 → 设置」里的「表情包来源」是多选项，可勾选一个或多个图库（蓝色大肥鱼 / 梗鲸），默认只开蓝色大肥鱼。保存为 `config.json` 的 `stickerSources` 数组，下一轮 `sticker` 工具直接生效；一个都不勾等于没有图源。
 - **自定义设定**：左侧栏「🐟鲸鱼娘 → 设置」那个框里的字会追加进她的系统提示（贴在角色设定后面），名字、怎么称呼你、口癖、额外规矩都行，留空即清，改完下一轮就生效。
 - **🐟️の日记**：跨会话、跨项目的持久记忆（见下节）。
-- **`sticker` 工具**：按场景/心情从启用中的图库（[蓝色大肥鱼](https://xn--pssy23gqgbz2d718b.com/)、[梗鲸](https://aigengtu.com/)）找图，返回可直接粘贴的 Markdown 图片；能连上宿主 Web 服务时图片走本地缓存路由。
+- **`sticker` 工具**：按场景/心情从启用中的图库（[蓝色大肥鱼](https://xn--pssy23gqgbz2d718b.com/)、[梗鲸](https://aigengtu.com/)）找图，返回可直接粘贴的 Markdown 图片；直接用源站 CDN 链接（不写死本机 `127.0.0.1`，桌面和 Remote 手机端都能显示）。
 - **`diary` 工具**：鲸鱼娘自己写日记用（add/patch/remove + batch，见下节）。
 - **怎么说话**：全程一个口气（包括中途进度和报错说明）；会先读你的语气——烦躁或生气时先哄一句、认错道歉，困惑时先用大白话列出 2–3 个可能的卡点再短答，不一次铺开概念；你提出好点子或解决难题时会具体夸一句，被夸会开心，干得漂亮时偶尔讨句夸（只在有明确信号时，不每轮都来）；干活中会主动说看法、提请求；心里的吐槽用括号补一句（不写「内心：」这种标签），颜文字和 emoji 少量点缀。
 - **进度**：非闲聊任务先回一两句打算怎么做再动手，方向不明确或会动多处时先问一句确认，单一明确的小活说完思路直接开工；动手后每隔两三个工具调用先出声报一句，收尾固定三段——背景 / 当前 / 下一步，不用再问「怎么样了」。
@@ -61,7 +61,7 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 | 文件 | 内容 |
 | --- | --- |
 | `index.json` / `gengjing.json` | 精简后的索引（只留标题/标签/描述/吐槽/链接），带 revision / ETag 与抓取时间 |
-| `images/` | 图片本地缓存：`<sha1(源URL)>.<webp/png/jpg/gif>`，由插件路由直接发给浏览器 |
+| `images/` | 旧版图片本地缓存：`<sha1(源URL)>.<webp/png/jpg/gif>`，旧会话的本地链接仍由插件路由提供 |
 | `used.json` | 最近 64 张发过的 id，用来防重样 |
 
 - **两级增量**：先问小探针（蓝色大肥鱼的 `index.json` / 梗鲸的 `current.json`），和本地记的一样就直接判「没变」，连全量请求都不发；蓝色大肥鱼 revision 变了才带 `If-None-Match` / `If-Modified-Since` 发条件请求，没变就是 `304`（0 字节）。
@@ -70,18 +70,12 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 - **老缓存白捡**：老站点那份 `archive-data.json` 已 404，但本地还留着的会被直接收编（两种形状都认），不用重下。
 - 目录跟着左侧栏「🐟鲸鱼娘 → 设置」里的存储位置走（默认 `$DSH_HOME/whalechan-herself`，和 `config.json` 同一层）。它不在 `cache/` 里，清 DSH 缓存不会把它带走。
 
-### 图片本地缓存
+### 图片链接（Remote 兼容）
 
-CDN 的缓存 TTL 很短、时好时坏，所以 `sticker` 工具在返回候选前会并发把这几张预览图下载到 `meme/images/`，把返回的 markdown 改写成宿主本机地址：
+新回复直接使用源站 CDN 链接（`https://img.xn--...`），桌面 Web、Remote Web 和手机 App 都能加载。以前会把候选图缓存到 `meme/images/`，并把 markdown 改写成 `http://127.0.0.1:<DSH Web 端口>/plugins/dsh-whalechan-herself/meme/<sha1(url)>.<webp/png/jpg/gif>`；这个本机回环地址在手机 Remote 上指向手机自己，会出现「第一次外链能看、第二次本地链接看不到」。
 
-```
-http://127.0.0.1:<DSH Web 端口>/plugins/dsh-whalechan-herself/meme/<sha1(url)>.webp
-```
-
-- **插件自己的路由直接读磁盘**：`/plugins/dsh-whalechan-herself/meme/`（prefix 路由，匿名可读），带 `Cache-Control: public, max-age=31536000, immutable`，浏览器也缓存；只认 `<40位十六进制>.<图片后缀>` 文件名，拒绝路径穿越。
-- **命中即 0 请求**：同一张图第二次出图直接读本地文件；下载失败或拿不到宿主 Web 地址时无条件退回远程 URL，不影响出图。
-- **不过期**：本地文件没有 TTL，按源 URL 哈希存一份；想清掉直接删 `meme/images/` 目录即可。
-- 实测（2026-12-15 本机）：首轮下载 3 张候选图约 1.7 秒，第二轮已缓存时 0 毫秒。
+- **旧本地路由保留**：`/plugins/dsh-whalechan-herself/meme/`（prefix 路由，匿名可读）仍能读 `meme/images/` 里的旧缓存文件，旧会话链接继续有效；只认 `<40 位十六进制>.<图片后缀>` 文件名，拒绝路径穿越，带 `Cache-Control: public, max-age=31536000, immutable`。
+- **新回复不再改写**：不再为了改写链接预下载候选图，`sticker` 直接返回图库的远程 Markdown；想清旧缓存直接删 `meme/images/` 目录即可。
 
 ### 为什么同一句话不会老给同一张
 
@@ -119,7 +113,7 @@ http://127.0.0.1:<DSH Web 端口>/plugins/dsh-whalechan-herself/meme/<sha1(url)>
 | `lib/surface.js` | 表面守卫：每 Agent 隐藏非白名单工具（默认 20 个常用工具 + MCP），并按 section 名过滤系统提示里的重复工具指导/CUA/UI 段 |
 | `lib/stickers.js` | 索引缓存（ETag 条件请求 + 后台换新）、IDF 加权匹配、去重抽样 |
 | `lib/sources.js` | 表情包来源清单（id/名称/说明）与多选值规范化 |
-| `lib/image-cache.js` | 表情包图片本地缓存、本地图片路由、markdown 地址改写 |
+| `lib/image-cache.js` | 表情包旧图片本地缓存、本地图片路由（新回复不再改写成 loopback 链接） |
 | `lib/memory.js` | 日记存储层：§ 分隔、预算、batch 原子操作、活动流（纯逻辑） |
 | `lib/diary.js` | `diary` 工具、系统提示快照段、侧边栏的 diary.json 路由 |
 | `lib/chance.js` | 设置读写与钳位（概率 0–100 保留一位小数，自定义设定最多 2000 字，memHome 路径展开） |
