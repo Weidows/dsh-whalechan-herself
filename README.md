@@ -61,7 +61,6 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 | 文件 | 内容 |
 | --- | --- |
 | `index.json` / `gengjing.json` | 精简后的索引（只留标题/标签/描述/吐槽/链接），带 revision / ETag 与抓取时间 |
-| `images/` | 旧版图片本地缓存：`<sha1(源URL)>.<webp/png/jpg/gif>`，旧会话的本地链接仍由插件路由提供 |
 | `used.json` | 最近 64 张发过的 id，用来防重样 |
 
 - **两级增量**：先问小探针（蓝色大肥鱼的 `index.json` / 梗鲸的 `current.json`），和本地记的一样就直接判「没变」，连全量请求都不发；蓝色大肥鱼 revision 变了才带 `If-None-Match` / `If-Modified-Since` 发条件请求，没变就是 `304`（0 字节）。
@@ -70,12 +69,9 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 - **老缓存白捡**：老站点那份 `archive-data.json` 已 404，但本地还留着的会被直接收编（两种形状都认），不用重下。
 - 目录跟着左侧栏「🐟鲸鱼娘 → 设置」里的存储位置走（默认 `$DSH_HOME/whalechan-herself`，和 `config.json` 同一层）。它不在 `cache/` 里，清 DSH 缓存不会把它带走。
 
-### 图片链接（Remote 兼容）
+### 图片链接
 
-新回复直接使用源站 CDN 链接（`https://img.xn--...`），桌面 Web、Remote Web 和手机 App 都能加载。以前会把候选图缓存到 `meme/images/`，并把 markdown 改写成 `http://127.0.0.1:<DSH Web 端口>/plugins/dsh-whalechan-herself/meme/<sha1(url)>.<webp/png/jpg/gif>`；这个本机回环地址在手机 Remote 上指向手机自己，会出现「第一次外链能看、第二次本地链接看不到」。
-
-- **旧本地路由保留**：`/plugins/dsh-whalechan-herself/meme/`（prefix 路由，匿名可读）仍能读 `meme/images/` 里的旧缓存文件，旧会话链接继续有效；只认 `<40 位十六进制>.<图片后缀>` 文件名，拒绝路径穿越，带 `Cache-Control: public, max-age=31536000, immutable`。
-- **新回复不再改写**：不再为了改写链接预下载候选图，`sticker` 直接返回图库的远程 Markdown；想清旧缓存直接删 `meme/images/` 目录即可。
+`sticker` 直接返回图库的源站 CDN 链接（`https://img.xn--...`），桌面 Web、Remote Web 和手机 App 都能加载。以前把候选图缓存到 `meme/images/` 并改写成 `http://127.0.0.1:<DSH Web 端口>/plugins/dsh-whalechan-herself/meme/...` 的本地图片缓存和 prefix 路由已经移除；旧会话里的本机链接不再由插件提供。
 
 ### 为什么同一句话不会老给同一张
 
@@ -109,11 +105,10 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 | 部分 | 说明 |
 | --- | --- |
 | `cordis.patch.yml` | 插入 `preset-whalechan`（插件表照抄 `standard`，persona 换成鲸鱼娘，多挂本插件一行）+ profile 根的 `whalechan-settings` 行（`config.uiOnly`：只带客户端 bundle 与配置/图片路由） |
-| `lib/index.js` | `sticker`/`diary` 工具、每轮掷骰、配置读写路由与本地图片路由 |
+| `lib/index.js` | `sticker`/`diary` 工具、每轮掷骰、配置读写路由 |
 | `lib/surface.js` | 表面守卫：每 Agent 隐藏非白名单工具（默认 20 个常用工具 + MCP），并按 section 名过滤系统提示里的重复工具指导/CUA/UI 段 |
 | `lib/stickers.js` | 索引缓存（ETag 条件请求 + 后台换新）、IDF 加权匹配、去重抽样 |
 | `lib/sources.js` | 表情包来源清单（id/名称/说明）与多选值规范化 |
-| `lib/image-cache.js` | 表情包旧图片本地缓存、本地图片路由（新回复不再改写成 loopback 链接） |
 | `lib/memory.js` | 日记存储层：§ 分隔、预算、batch 原子操作、活动流（纯逻辑） |
 | `lib/diary.js` | `diary` 工具、系统提示快照段、侧边栏的 diary.json 路由 |
 | `lib/chance.js` | 设置读写与钳位（概率 0–100 保留一位小数，自定义设定最多 2000 字，memHome 路径展开） |
