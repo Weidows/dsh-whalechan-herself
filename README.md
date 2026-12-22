@@ -9,7 +9,7 @@
 [![node](https://img.shields.io/badge/node-%E2%89%A5%2020-339933?style=flat-square)](https://nodejs.org)
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/weidows/dsh-whalechan-herself)
 
-给 [DeepSeek Harness](https://github.com/deepseek-ai/dsh) 的 **鲸鱼娘（Whale-chan / DeepSeek娘）Agent 预设**。默认让模型看到约 20 个常用工具（文件/Shell/任务/Web/委派 + `sticker`/`diary`）以及 MCP 工具；其余继承来的工具（CUA、schedule、workflow、present、config、terminal、worktree 等）和重复的 prompt 说明会被表面守卫隐藏；整条回复都长着鲸鱼娘的脸：开工吐槽、中途出声报进度、挨骂委屈、被夸得意、收工讨饭，末尾附一段三段式进度小结，还会按概率给你发表情包。
+给 [DeepSeek Harness](https://github.com/deepseek-ai/dsh) 的 **鲸鱼娘（Whale-chan / DeepSeek娘）Agent 预设**。默认让模型看到约 19 个常用工具（文件/Shell/任务/Web/委派 + `sticker`）以及 MCP 工具；其余继承来的工具（CUA、schedule、workflow、present、config、terminal、worktree 等）和重复的 prompt 说明会被表面守卫隐藏；整条回复都长着鲸鱼娘的脸：开工吐槽、中途出声报进度、挨骂委屈、被夸得意、收工讨饭，末尾附一段三段式进度小结，还会按概率给你发表情包。
 
 ![预设](docs/preset.png)
 
@@ -32,12 +32,10 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 - **表情包**：每轮开局宿主掷一次骰（默认 66.6%），命中就让鲸鱼娘这轮贴一张图。概率在左侧栏「🐟鲸鱼娘 → 设置」调，0 关闭 / 100 每轮都发，存在 `$DSH_HOME/whalechan-herself/config.json`。
 - **表情包来源**：左侧栏「🐟鲸鱼娘 → 设置」里的「表情包来源」是多选项，可勾选一个或多个图库（蓝色大肥鱼 / 梗鲸），默认只开蓝色大肥鱼。保存为 `config.json` 的 `stickerSources` 数组，下一轮 `sticker` 工具直接生效；一个都不勾等于没有图源。
 - **自定义设定**：左侧栏「🐟鲸鱼娘 → 设置」那个框里的字会追加进她的系统提示（贴在角色设定后面），名字、怎么称呼你、口癖、额外规矩都行，留空即清，改完下一轮就生效。
-- **🐟️の日记**：跨会话、跨项目的持久记忆（见下节）。
 - **`sticker` 工具**：按场景/心情从启用中的图库（[蓝色大肥鱼](https://xn--pssy23gqgbz2d718b.com/)、[梗鲸](https://aigengtu.com/)）找图，返回可直接粘贴的 Markdown 图片；直接用源站 CDN 链接（不写死本机 `127.0.0.1`，桌面和 Remote 手机端都能显示）。
-- **`diary` 工具**：鲸鱼娘自己写日记用（add/patch/remove + batch，见下节）。
 - **怎么说话**：全程一个口气（包括中途进度和报错说明）；会先读你的语气——烦躁或生气时先哄一句、认错道歉，困惑时先用大白话列出 2–3 个可能的卡点再短答，不一次铺开概念；你提出好点子或解决难题时会具体夸一句，被夸会开心，干得漂亮时偶尔讨句夸（只在有明确信号时，不每轮都来）；干活中会主动说看法、提请求；心里的吐槽用括号补一句（不写「内心：」这种标签），颜文字和 emoji 少量点缀。
 - **进度**：非闲聊任务先回一两句打算怎么做再动手，方向不明确或会动多处时先问一句确认，单一明确的小活说完思路直接开工；动手后每隔两三个工具调用先出声报一句，收尾固定三段——背景 / 当前 / 下一步，不用再问「怎么样了」。
-- **找帮手**：开工前只看当前任务直接需要的能力（已挂工具、skills，不够再查 MCP / 插件 / 日记），更合适的直接用并说明，拿不准就问一句；不为「扫一遍」去翻目录、配置或记忆。
+- **找帮手**：开工前只看当前任务直接需要的能力（已挂工具、skills，不够再查 MCP / 插件），更合适的直接用并说明，拿不准就问一句；不为「扫一遍」去翻目录或配置。
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
@@ -67,7 +65,7 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 - **不阻塞**：索引超过 12 小时只会在后台悄悄校验，这一轮照旧用旧索引；只有本机一份缓存都没有时才等下载。宿主常驻时每 6 小时检查一次（`background` 模式，没缓存绝不主动下）。
 - **多来源合并**：按 `stickerSources` 同时加载启用中的来源，id 加来源前缀防撞；单个来源失败或超过 30 秒会跳过它先用另一个（慢的那个继续在后台下载，下次直接吃缓存）。
 - **老缓存白捡**：老站点那份 `archive-data.json` 已 404，但本地还留着的会被直接收编（两种形状都认），不用重下。
-- 目录跟着左侧栏「🐟鲸鱼娘 → 设置」里的存储位置走（默认 `$DSH_HOME/whalechan-herself`，和 `config.json` 同一层）。它不在 `cache/` 里，清 DSH 缓存不会把它带走。
+- 数据目录固定为 `$DSH_HOME/whalechan-herself`（默认 `~/.dsh/whalechan-herself`，和 `config.json` 同一层），不再提供位置设置，也不接受旧配置或环境变量改位置。它不在 `cache/` 里，清 DSH 缓存不会把它带走。
 
 ### 图片链接
 
@@ -81,39 +79,30 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 - **同义词桥接**：`累 → 打盹/睡觉/瘫/趴`、`摸鱼 → 摆烂/趴桌/赖床`、`饿 → 干饭/白米饭` 这类场景词，按半个 token 的分量算。
 - **加权抽样 + 去重窗口**：只跟最佳答案同一档的图里抽签，最近发过的前 12 张直接归零、后 24 张只留一点余温；连问 20 遍同一句话实测 18 张不重样（不去重时只有 11 张）。
 
-## 🐟️の日记
+## 🧠 技能自进化（skill 沉淀）
 
-跨 session、跨项目的持久记忆。设计上抄 Hermes 的 builtin memory（markdown + 字符预算 + 模型自己写），不做向量库、不做后台自动摘要——mem0 那类「检索式记忆」很难在对的时刻浮出对的内容，管道还脆。
+把 Hermes 的「自我进化」搬进本插件：**nudge 提醒 + 使用账本 + curator 离线策展**，skill 落点独立在本插件自己的目录，不影响 magpie 的 `~/.dsh/skills`。
 
-**存什么**：碎屑。常用工具和跑法、本地项目目录怎么嵌套、画的图存哪和怎么命名、服务器怎么连、禁止的点（打满 CPU/GPU 之类）、对某些地址或工具的 alias 叫法、你稳定的偏好和称呼。一条一事，短句。
-**不存什么**：够写进 README / AGENTS.md / docs 的大块要点——那些属于项目的 git 仓库，鲸鱼娘会建议你写进去，日记里最多留一行指针；任务进度和一次性信息也不记。
-
-| 文件 | 预算 | 内容 |
-| --- | --- | --- |
-| `DIARY.md` | 2200 字 | 鲸鱼娘的记事本：环境、习惯、工具坑、教训 |
-| `MASTER.md` | 1375 字 | 主人的档案：称呼、偏好、禁忌 |
-| `activity.jsonl` | — | 活动流：每次注入/写入一行（自动截断） |
-
-- **位置**：默认 `$DSH_HOME/whalechan-herself`，和 `config.json` 同一层；左侧栏「🐟鲸鱼娘 → 设置」可改（支持 `~`，只收绝对路径）。0.5.0 起老目录 `~/.mem/whalechan` 会在启动时自动收编（只补缺的，不覆盖）。想留历史自己对目录 `git init`。
-- **注入**：会话装配时冻结一份快照进系统提示（贴在自定义设定前一位）；中途写盘只落盘不动提示，前缀缓存不破。
-- **写满**：一个 batch 里先删过时的再添新的——预算只对最终状态检查一次，这是「满库时唯一的正确写法」（和 Hermes 一样）。
-- **直观可见**：① `diary` 工具的调用结果在聊天流里渲染成「📖 已更新 + 每条操作摘要」，失败会给出原因和现有条目；② **左侧栏的「🐟鲸鱼娘」面板**（`sidebar.panellist` 出按钮 + `main` 面板出整页，同一个 id 配对）里分「🐟️の日记 / 主人的档案 / harness对比 / 设置」四个页签：日记和档案逐条编辑，harness对比 页展示鲸鱼娘 / PTC 预设 / Pi / Hermes 的典型估算图表和本插件实改，安装后在「本机实测」区读取最近几个鲸鱼娘会话日志，给出实测中位与白线落点；概率、来源、自定义设定、存储位置都在「设置」页签里，底部时间线实时显示每次注入/写入。
-- **和 memsearch 的关系**：不冲突但职责重叠。memsearch 是 per-project 自动 capture + 向量检索；日记是全局、模型主动、常驻注入。装了本插件建议把 memsearch 的 capture 关掉止损。
+- **落点**：`$DSH_HOME/whalechan-herself/skills/<name>/SKILL.md`（由 `cordis.patch.yml` 的 `customSkillDirs` 注册给 `dsh-skill-filesystem`，rank 300，排在 user-dsh 前面）。目录只给 agent 写，用户不手改。
+- **nudge**：每 15 轮（`agent/pre-step` 的 step 1 计数）注入一条提醒，只说 skill 是干什么用的、不写死规则；没有值得沉淀的就忽略。description 自律 ≤60 字符、总数控制在 20 个以内（catalog 整表替换，多了 token 涨得快）。
+- **账本**：`skills/.ledger.json` 记每个 skill 的创建时间、使用次数、最后活动；模型调 `skill` 工具加载时经 `tools/result` 自动记一次。
+- **curator**：闲置 2 小时且距上次满 7 天时自动跑一次——14 天未用标 `stale`，30 天未用挪进 `skills/.archive/<name>-<UTC时间戳>/`（**只归档不删除，可恢复**）；pinned 跳过，再次使用自动复活。
+- **面板**：左侧栏「🐟鲸鱼娘 → 技能」页签列出 live 列表、状态、使用次数、归档列表（可恢复）；`skills.json` 路由提供同一份数据。
 
 ## 里面有什么
 
 | 部分 | 说明 |
 | --- | --- |
 | `cordis.patch.yml` | 插入 `preset-whalechan`（插件表照抄 `standard`，persona 换成鲸鱼娘，多挂本插件一行）+ profile 根的 `whalechan-settings` 行（`config.uiOnly`：只带客户端 bundle 与配置/图片路由） |
-| `lib/index.js` | `sticker`/`diary` 工具、每轮掷骰、配置读写路由 |
-| `lib/surface.js` | 表面守卫：每 Agent 隐藏非白名单工具（默认 20 个常用工具 + MCP），并按 section 名过滤系统提示里的重复工具指导/CUA/UI 段 |
+| `lib/index.js` | `sticker` 工具、每轮掷骰、配置读写与技能路由 |
+| `lib/surface.js` | 表面守卫：每 Agent 隐藏非白名单工具（默认 19 个常用工具 + MCP），并按 section 名过滤系统提示里的重复工具指导/CUA/UI 段 |
 | `lib/stickers.js` | 索引缓存（ETag 条件请求 + 后台换新）、IDF 加权匹配、去重抽样 |
 | `lib/sources.js` | 表情包来源清单（id/名称/说明）与多选值规范化 |
-| `lib/memory.js` | 日记存储层：§ 分隔、预算、batch 原子操作、活动流（纯逻辑） |
-| `lib/diary.js` | `diary` 工具、系统提示快照段、侧边栏的 diary.json 路由 |
-| `lib/chance.js` | 设置读写与钳位（概率 0–100 保留一位小数，自定义设定最多 2000 字，memHome 路径展开） |
+| `lib/memory.js` | 数据目录唯一真源（`$DSH_HOME/whalechan-herself`）：固定位置、测试隔离路径解析 |
+| `lib/skill.js` | skill 自进化：nudge 计数/注入、使用账本、curator 状态流转与归档恢复、skills.json 路由 |
+| `lib/chance.js` | 设置读写与钳位（概率 0–100 保留一位小数，自定义设定最多 2000 字）；位置固定，不再有 memHome 字段 |
 | `lib/usage.js` | 本机会话用量扫描：只读 `$DSH_HOME/sessions` 里最近几个鲸鱼娘会话，供 harness对比 页面显示实测中位 |
-| `lib/client.js` | 浏览器半端：左侧栏「🐟鲸鱼娘」面板（🐟️の日记 / 主人的档案 / harness对比 / 设置四页签合一） |
+| `lib/client.js` | 浏览器半端：左侧栏「🐟鲸鱼娘」面板（harness对比 / 技能 / 设置三页签合一） |
 
 性格写在 preset 的 `persona` 里（元气/傲娇/温柔靠谱/偷懒/腹黑），也会读语气、主动理解你的困惑并给出克制的情绪回应（不附和式乱夸）；硬性要求事实优先、改完要验证、不编造输出、不跑偏——卖萌最多一两句，不能拿人设换干活质量；发现任务外的问题只报告不自动改，图片只能贴 `sticker` 工具返回的链接。
 
@@ -121,9 +110,8 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 
 | 段 | 位置 | 装什么 |
 | --- | --- | --- |
-| `prefix` | 系统提示最前面 | 身份、说话方式、性格、情绪与理解（语气/困惑/夸奖/道歉及频率）、表达手法、干活节奏（先亮思路再动手）、任务边界（只做点名的 A）、表情包来源规则、日记规矩 |
+| `prefix` | 系统提示最前面 | 身份、说话方式、性格、情绪与理解（语气/困惑/夸奖/道歉及频率）、表达手法、干活节奏（先亮思路再动手）、任务边界（只做点名的 A）、表情包来源规则 |
 | `suffix` | 系统提示**最后一段** | 每轮硬规矩：先亮思路再出声报进度、收尾三段小结、不跑偏（B/C 只写「另外发现（未动）」）、找帮手只查当前任务需要的能力、图片只能来自 sticker 返回值、情绪回应（困惑先拆点、生气先安抚道歉、具体夸奖且克制） |
-| 日记快照 | order 10198 | 冻结的记忆块；每次装配现读文件 |
 | 自定义设定 | 紧随 suffix 之前（order 10199） | 用户自己写的话；每次装配现读配置，所以改完不用重开会话 |
 
 只写 `prefix` 的话，规矩全挤在提示词开头，聊过几十轮口气就飘回正式腔；`suffix` 落在提示词最后一段，位置本身就是最强的约束。
@@ -132,11 +120,11 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 
 `lib/surface.js` 在鲸鱼娘预设内安装两层守卫，只影响选了这个预设的 Agent，不碰 `standard`/`ptc` 等其他预设：
 
-- **工具面**：默认保留 20 个常用工具（`pwsh` `read` `write` `edit` `apply_patch` `glob` `grep` `read_image` `job_list` `job_output` `job_kill` `web_search` `web_fetch` `ask_user_question` `todo_write` `skill` `subagent` `session_search` `sticker` `diary`），并**默认打开 MCP**：所有 `mcp__*` 工具（含会话中途新增的 MCP 工具）与 `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` 保留。其他继承来的 preset / 宿主 / profile 插件工具（CUA、schedule、workflow、present、config、wakatime、terminal、worktree、plugin_manager 等）用 `tools.restrict` 隐藏；默认实现根据继承工具名单算 deny 列表，MCP 工具名不需要写死。`mcp: false` 可关回纯白名单；`allowedTools` 可替换 20 个基础工具。
-- **系统段白名单**：`system-prompt/assemble` 保留 `harness:identity`、`deployment:persona-prefix` / `deployment:persona-suffix`、`harness:source`、`context:file-reference`、`whalechan:diary`、`whalechan:custom`；MCP 打开时额外保留 `mcp:*` 与 `mcp-resource-servers` 说明段。`tool:*` 工具指导、`computer-use:*`、`genui:fence`、`ui:deliverable-file-references`、`app:web-surface` 等重复或低价值段置空（空段会撤回已提交内容，新会话不会写入空块）。
+- **工具面**：默认保留 19 个常用工具（`pwsh` `read` `write` `edit` `apply_patch` `glob` `grep` `read_image` `job_list` `job_output` `job_kill` `web_search` `web_fetch` `ask_user_question` `todo_write` `skill` `subagent` `session_search` `sticker`），并**默认打开 MCP**：所有 `mcp__*` 工具（含会话中途新增的 MCP 工具）与 `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` 保留。其他继承来的 preset / 宿主 / profile 插件工具（CUA、schedule、workflow、present、config、wakatime、terminal、worktree、plugin_manager 等）用 `tools.restrict` 隐藏；默认实现根据继承工具名单算 deny 列表，MCP 工具名不需要写死。`mcp: false` 可关回纯白名单；`allowedTools` 可替换 19 个基础工具。
+- **系统段白名单**：`system-prompt/assemble` 保留 `harness:identity`、`deployment:persona-prefix` / `deployment:persona-suffix`、`harness:source`、`context:file-reference`、`whalechan:custom`；MCP 打开时额外保留 `mcp:*` 与 `mcp-resource-servers` 说明段。`tool:*` 工具指导、`computer-use:*`、`genui:fence`、`ui:deliverable-file-references`、`app:web-surface` 等重复或低价值段置空（空段会撤回已提交内容，新会话不会写入空块）。
 - **会话中途切换预设**：空白会话可能先按 `standard` 创建、切到鲸鱼娘后才发首条消息，此时 `agent/created` 不会送到鲸鱼娘上下文；守卫会在 `agent/pre-step` 再补一次工具白名单（每 Agent 只生效一次）。旧会话历史里已经提交的重复系统段仍会保留到压缩，验证请新开鲸鱼娘会话。
 
-预设行（`cordis.patch.yml` 的插件表）仍保留 `standard` 的完整行以便按需放开：把 `tool-schedule` / `delegation` / `present` 等加入白名单即可恢复对应工具；也可以在预设行 `config` 里写 `allowedTools: [...]` 覆盖默认 20 个、写 `mcp: false` 关掉 MCP，或写 `compactSurface: false` 完全关掉守卫。默认行为和 20 个名字见 `lib/surface.js`。老会话沿用启动时的预设版本，重启后新建会话生效。
+预设行（`cordis.patch.yml` 的插件表）仍保留 `standard` 的完整行以便按需放开：把 `tool-schedule` / `delegation` / `present` 等加入白名单即可恢复对应工具；也可以在预设行 `config` 里写 `allowedTools: [...]` 覆盖默认 19 个、写 `mcp: false` 关掉 MCP，或写 `compactSurface: false` 完全关掉守卫。默认行为和 19 个名字见 `lib/surface.js`。老会话沿用启动时的预设版本，重启后新建会话生效。
 
 ## harness 对比
 
@@ -146,7 +134,7 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 
 | Harness | 起步上下文（K token） | 每步新增 | 工具入口 | 压缩策略 |
 | --- | --- | --- | --- | --- |
-| 🐟 鲸鱼娘（本插件） | 18–30 | 0.4–1.2K | 20 常用工具 + 默认 MCP | 50% 触发，保留约 25K |
+| 🐟 鲸鱼娘（本插件） | 18–30 | 0.4–1.2K | 19 常用工具 + 默认 MCP | 50% 触发，保留约 25K |
 | PTC 预设（Web 默认） | 40–55 | 1.2–2K | 1 个 `run_code` 入口 | 80% 触发，保留约 160K |
 | Pi | 2–5 | <1K | 4 个基础工具 | 无重型内建压缩 |
 | Hermes | 15–30 | 0.8–1K | 按需挂载工具 | 50% 触发，保留约 25K |

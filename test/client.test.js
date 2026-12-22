@@ -57,7 +57,7 @@ test('bundle 不是 ESM，且 id 与包名一致', () => {
   assert.equal(typeof captured.factory, 'function')
 })
 
-test('apply 注册左侧栏合并面板（日记/档案/设置），不再单独挂设置页', () => {
+test('apply 注册左侧栏合并面板（对比/技能/设置），不再单独挂设置页', () => {
   let captured
   new Function('window', source)({ __ModuleLoader__: { load: (entry) => (captured = entry) } })
 
@@ -89,7 +89,7 @@ test('apply 注册左侧栏合并面板（日记/档案/设置），不再单独
   assert.equal(registered.some((entry) => entry.decl.name === 'settings.section'), false)
   assert.equal(registered.length, 2)
 
-  // 日记页必须是一个「侧栏图标 + main 面板」配对的真页面。
+  // 面板必须是一个「侧栏图标 + main 面板」配对的真页面。
   // 以前注册的是 sidebarRightTabs 的 tab 类型——没人 open 那个类型的 tab，右侧栏永远空着。
   const page = registered.find((entry) => entry.decl.name === 'main')
   const icon = registered.find((entry) => entry.decl.name === 'sidebar.panellist')
@@ -115,12 +115,12 @@ test('没有 slots 服务时安静退出，不炸整个页面', () => {
   assert.doesNotThrow(() => mod.apply({ get: () => undefined }))
 })
 
-test('设置页签和日记合并在同一面板里，不依赖日记数据先到', () => {
+test('面板只有对比/技能/设置三个页签，记忆相关页签已撤下', () => {
   let captured
   new Function('window', source)({ __ModuleLoader__: { load: (entry) => (captured = entry) } })
 
-  // 模拟当前停在「设置」页签：日记请求还没回来（data/drafts 都是 null）。
-  const states = [['settings', () => {}], [null, () => {}], [null, () => {}], ['', () => {}], [false, () => {}], [[], () => {}]]
+  // 模拟当前停在「设置」页签：WhalePanel 只有一个页签状态。
+  const states = [['settings', () => {}]]
   const React = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useState: (initial) => states.shift() ?? [initial, () => {}],
@@ -141,12 +141,14 @@ test('设置页签和日记合并在同一面板里，不依赖日记数据先�
   const page = registered.find((entry) => entry.decl.name === 'main')
   const tree = page.component().type({ visible: true })
   assert.equal(tree.type, 'div')
-  // 三个页签按钮都在，设置视图已挂载（只是切换显示），不会因为 diaries 为 null 崩掉。
+  // 三个页签按钮都在，设置视图已挂载（只是切换显示）。
   const text = JSON.stringify(tree)
-  assert.match(text, /🐟️の日记/)
-  assert.match(text, /主人的档案/)
+  assert.match(text, /harness对比/)
+  assert.match(text, /技能/)
   assert.match(text, /设置/)
-  // 设置页签内容以子组件挂载（active=true），视图切换为显示；日记区隐藏。
+  assert.doesNotMatch(text, /🐟️の日记/)
+  assert.doesNotMatch(text, /主人的档案/)
+  // 设置页签内容以子组件挂载（active=true）。
   assert.match(text, /"active":true/)
   assert.match(text, /"display":"block"/)
   // 侧栏面板里要有 harness 对比页签，并且对比内容包含本插件的调优项。

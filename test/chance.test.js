@@ -56,7 +56,6 @@ test('自定义设定：读写往返、截断、同步读，且写概率不会�
     assert.deepEqual(await readSettings({ home }), {
       chance: DEFAULT_CHANCE,
       custom: '',
-      memHome: '',
       stickerSources: ['bluefish'],
     })
     assert.equal(readCustomSync({ home }), '')

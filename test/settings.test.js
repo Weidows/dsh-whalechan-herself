@@ -56,7 +56,7 @@ async function withRoute(chance, run) {
   )
 
   try {
-    // config.json + usage.json + diary.json 三条都归 profile 根那行（config.uiOnly）。
+    // config.json + usage.json + skills.json 三条都归 profile 根那行（config.uiOnly）。
     assert.equal(routes.length, 3)
     const config = routes.find((route) => route.path === ROUTE)
     assert.ok(config, `必须有 ${ROUTE}`)
@@ -64,6 +64,9 @@ async function withRoute(chance, run) {
     const usage = routes.find((route) => route.path === '/plugins/dsh-whalechan-herself/usage.json')
     assert.ok(usage, '必须有 usage.json')
     assert.equal(usage.kind, 'exact')
+    const skills = routes.find((route) => route.path === '/plugins/dsh-whalechan-herself/skills.json')
+    assert.ok(skills, '必须有 skills.json')
+    assert.equal(skills.kind, 'exact')
     await run(config.handler, home)
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME
@@ -79,7 +82,7 @@ test('GET 读当前设置', async () => {
     assert.equal(res.status, 200)
     assert.equal(res.body.chance, 45)
     assert.equal(res.body.custom, '')
-    assert.equal(res.body.memHome, '')
+    assert.equal('memHome' in res.body, false, '位置配置已移除')
     assert.deepEqual(res.body.stickerSources, ['bluefish'])
     assert.deepEqual(res.body.stickerSourceOptions.map((o) => o.id), ['bluefish', 'gengjing'])
   })
@@ -91,7 +94,7 @@ test('POST 落盘并钳在 0-100', async () => {
     await handler(postReq('{"chance":"55"}'), ok)
     assert.equal(ok.body.chance, 55)
     assert.equal(ok.body.custom, '')
-    assert.equal(ok.body.memHome, '')
+    assert.equal('memHome' in ok.body, false, '位置配置已移除')
     assert.deepEqual(ok.body.stickerSources, ['bluefish'])
     assert.equal(await readChance({ home }), 55)
 
@@ -138,10 +141,7 @@ test('POST 存自定义设定，且只发 chance 时不冲掉它', async () => {
 test('自定义设定注册成人设段，挂在 persona 后缀前一位并现读文件', async () => {
   const home = await mkdtemp(join(tmpdir(), 'whalechan-section-'))
   const previous = process.env.DSH_HOME
-  const previousMem = process.env.WHALECHAN_MEM_HOME
   process.env.DSH_HOME = home
-  // 日记段读的是真机上的数据目录：指到空目录，免得本机有日记就把「空段丢掉」测翻。
-  process.env.WHALECHAN_MEM_HOME = join(home, 'mem')
   try {
     const sections = []
     const systemPrompt = {
@@ -159,17 +159,13 @@ test('自定义设定注册成人设段，挂在 persona 后缀前一位并现�
       logger: { warn: () => {} },
     })
 
-    // 现在挂两段：自定义设定 + 日记快照（日记段在它前一位）。
-    assert.equal(sections.length, 2)
+    // 现在只挂自定义设定一段。
+    assert.equal(sections.length, 1)
     const custom = sections.find((section) => section.name === CUSTOM_SECTION)
-    const diary = sections.find((section) => section.name === 'whalechan:diary')
     assert.ok(custom)
-    assert.ok(diary)
     assert.equal(custom.order, 10199)
-    assert.equal(diary.order, 10198)
-    // 空设定整段丢掉，不凭空多一个小标题；空日记同样。
+    // 空设定整段丢掉，不凭空多一个小标题。
     assert.equal(custom.text(), '')
-    assert.equal(diary.text(), '')
 
     await writeChance(66.6, { home })
     await writeSettings({ custom: '你叫阿鲸，喊我老板。' }, { home })
@@ -178,8 +174,6 @@ test('自定义设定注册成人设段，挂在 persona 后缀前一位并现�
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previous
-    if (previousMem === undefined) delete process.env.WHALECHAN_MEM_HOME
-    else process.env.WHALECHAN_MEM_HOME = previousMem
     await rm(home, { recursive: true, force: true })
   }
 })

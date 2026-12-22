@@ -33,7 +33,7 @@ const archive = {
   ],
 }
 
-/** 最小 ctx：按名字收集工具定义（apply 会注册 sticker 和 diary 两个）。 */
+/** 最小 ctx：按名字收集工具定义（apply 会注册 sticker 工具）。 */
 async function registered(options = {}) {
   const memHome = await mkdtemp(join(tmpdir(), 'whalechan-tool-'))
   const file = indexFile(memHome)
@@ -75,11 +75,11 @@ function assertConforms(schema, value, path = 'value') {
   for (const key of schema.required ?? []) assert.ok(key in value, `${path}.${key} is required`)
 }
 
-test('apply 注册 sticker + diary 两个裸定义（不依赖 dsh-tools），并跑通 execute → render', async () => {
+test('apply 注册 sticker 裸定义（不依赖 dsh-tools），并跑通 execute → render', async () => {
   const { tools } = await registered()
   const definition = tools.sticker
   assert.equal(definition.name, 'sticker')
-  assert.ok(tools.diary, 'diary 工具也要注册')
+  assert.equal(tools.diary, undefined, '日记工具已撤下')
   assert.equal(definition.parameters.type, 'object')
   assert.equal(typeof definition.output.render, 'function')
 

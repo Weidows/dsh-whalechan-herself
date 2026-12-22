@@ -52,31 +52,29 @@ function guardContext() {
   }
 }
 
-test('默认白名单在 20 个左右且包含鲸鱼娘自身工具', () => {
+test('默认白名单在 19 个左右且包含鲸鱼娘自身工具', () => {
   assert.ok(DEFAULT_ALLOWED_TOOLS.length >= 18 && DEFAULT_ALLOWED_TOOLS.length <= 22)
   assert.ok(DEFAULT_ALLOWED_TOOLS.includes('sticker'))
-  assert.ok(DEFAULT_ALLOWED_TOOLS.includes('diary'))
+  assert.ok(!DEFAULT_ALLOWED_TOOLS.includes('diary'))
   assert.ok(DEFAULT_ALLOWED_TOOLS.includes('pwsh'))
   assert.ok(!DEFAULT_ALLOWED_TOOLS.includes('workflow'))
   assert.ok(!DEFAULT_ALLOWED_TOOLS.includes('mcp__magpie-browser__browser'))
 })
 
-test('filterSections 只保留身份/人设/日记等必要系统段，其余置空撤回', () => {
+test('filterSections 只保留身份/人设等必要系统段，其余置空撤回', () => {
   const sections = [
     { name: 'harness:identity', text: 'identity', order: -1000 },
     { name: 'deployment:persona-prefix', text: 'persona', order: 0 },
     { name: 'tool:pwsh', text: 'duplicate guidance', order: 1010, replacement: 'old notice' },
     { name: 'mcp:magpie-browser', text: 'server instructions', order: 3100 },
     { name: 'computer-use:dsh-cua', text: 'cua', order: 3000 },
-    { name: 'whalechan:diary', text: 'diary', order: 10198 },
     { name: 'genui:fence', text: 'ui', order: 9900 },
   ]
   const kept = filterSections(sections)
   assert.equal(kept[0].text, 'identity')
   assert.equal(kept[1].text, 'persona')
-  assert.equal(kept[5].text, 'diary')
-  assert.equal(kept[3].text, '')
-  for (const index of [2, 3, 4, 6]) {
+  assert.equal(kept[2].text, '')
+  for (const index of [2, 3, 4, 5]) {
     assert.equal(kept[index].name, sections[index].name)
     assert.equal(kept[index].order, sections[index].order)
     assert.equal(kept[index].text, '')
@@ -145,7 +143,6 @@ test('默认打开 MCP：用 deny 隐藏无关工具并保留 mcp__* 与 MCP res
     'pwsh',
     'read',
     'sticker',
-    'diary',
     'schedule_create',
     'workflow',
     'mcp__magpie__find_tools',
