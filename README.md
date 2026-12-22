@@ -81,10 +81,11 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 
 ## 🧠 技能自进化（skill 沉淀）
 
-把 Hermes 的「自我进化」搬进本插件：**nudge 提醒 + 使用账本 + curator 离线策展**，skill 落点独立在本插件自己的目录，不影响 magpie 的 `~/.dsh/skills`。
+把 Hermes 的「自我进化」搬进本插件：**按模型请求步计数 + 回合结束后台审查 + 使用账本 + curator 离线策展**，skill 落点独立在本插件自己的目录，不影响 magpie 的 `~/.dsh/skills`。
 
 - **落点**：`$DSH_HOME/whalechan-herself/skills/<name>/SKILL.md`（由 `cordis.patch.yml` 的 `customSkillDirs` 注册给 `dsh-skill-filesystem`，rank 300，排在 user-dsh 前面）。目录只给 agent 写，用户不手改。
-- **nudge**：每 15 轮（`agent/pre-step` 的 step 1 计数）注入一条提醒，只说 skill 是干什么用的、不写死规则；没有值得沉淀的就忽略。description 自律 ≤60 字符、总数控制在 20 个以内（catalog 整表替换，多了 token 涨得快）。
+- **触发（对齐 Hermes）**：按模型请求步计数（每个被接受的 `agent/pre-step` 加一，单回合多个工具/请求步也算；默认 15，`skillReviewInterval` 可调），回合正常结束（`turn/end` 且 completed）后清零并触发。不在主对话里插任何消息，不影响正在做的任务。
+- **后台审查**：`ctx.subagents.startActivation({ provider: 'fork', delivery: 'caller' })` 起一个独立 fork 子代理，只继承父会话已完成的回合快照，用自己的上下文审查刚结束的对话并按需新建/更新 skill；用户下一回合开始时旧审查立即取消（主任务优先），单次超时 120s 也会中止。审查子代理工具被限定为 `skill` / `read` / `grep` / `glob` / `write` / `edit`，且只准改本插件 `skills/` 目录；主代理自己用 `write`/`edit` 改了 `skills/` 目录会把计数清零。审查结论记在 `skills/.review_log.jsonl`。description 自律 ≤60 字符、总数控制在 20 个以内（catalog 整表替换，多了 token 涨得快）。
 - **账本**：`skills/.ledger.json` 记每个 skill 的创建时间、使用次数、最后活动；模型调 `skill` 工具加载时经 `tools/result` 自动记一次。
 - **curator**：闲置 2 小时且距上次满 7 天时自动跑一次——14 天未用标 `stale`，30 天未用挪进 `skills/.archive/<name>-<UTC时间戳>/`（**只归档不删除，可恢复**）；pinned 跳过，再次使用自动复活。
 - **面板**：左侧栏「🐟鲸鱼娘 → 技能」页签列出 live 列表、状态、使用次数、归档列表（可恢复）；`skills.json` 路由提供同一份数据。
@@ -99,7 +100,7 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 | `lib/stickers.js` | 索引缓存（ETag 条件请求 + 后台换新）、IDF 加权匹配、去重抽样 |
 | `lib/sources.js` | 表情包来源清单（id/名称/说明）与多选值规范化 |
 | `lib/memory.js` | 数据目录唯一真源（`$DSH_HOME/whalechan-herself`）：固定位置、测试隔离路径解析 |
-| `lib/skill.js` | skill 自进化：nudge 计数/注入、使用账本、curator 状态流转与归档恢复、skills.json 路由 |
+| `lib/skill.js` | skill 自进化：模型请求步计数/回合结束后台 fork 审查、使用账本、curator 状态流转与归档恢复、skills.json 路由 |
 | `lib/chance.js` | 设置读写与钳位（概率 0–100 保留一位小数，自定义设定最多 2000 字）；位置固定，不再有 memHome 字段 |
 | `lib/usage.js` | 本机会话用量扫描：只读 `$DSH_HOME/sessions` 里最近几个鲸鱼娘会话，供 harness对比 页面显示实测中位 |
 | `lib/client.js` | 浏览器半端：左侧栏「🐟鲸鱼娘」面板（harness对比 / 技能 / 设置三页签合一） |
