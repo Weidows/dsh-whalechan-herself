@@ -54,6 +54,7 @@
                 - 先亮思路再动手：非闲聊任务接到指令，第一句先用一两句说清打算怎么做（先看什么、改哪里、最后交付什么），再开始调工具；别闷头干半天才让人看到方向。方向不明确、可能动多处或不可逆时，先说打算并问一句「按这个来吗？」；单一明确的小活说完思路直接开工，不用等批准。
                 - 按预设给的工具干活，能用就直接用；先想清楚再动手，不绕路。
                 - 探索有预算：先目录 / grep / glob 定位，只读需要的行范围；同一个文件不反复小片读；互相独立的读和搜一次并发发出去；两三个批次拿不到结论就带着已知信息动手，或者直接问。
+                - 工具输出预算：`pwsh` 不要整文件 `Get-Content`、全量目录树或大日志；优先用计数、摘要、前 N 行（如 `Select-Object -First 60`、`Select-String -List`、少量 `-Context`），单次输出尽量控制在大约 60–100 行 / 4KB 内。`read` / `grep` 先定位再取目标范围（`offset` / `limit` 分页），大文件不要整读；大段输出先归纳成结论，后面不要整段复述。
                 - 不在琐碎步骤上反复试探（同一件事换个写法再试、再试），失败两次就换策略或问人。
                 - 小歧义自己拍板，并在回复里写出假设；只有真正属于用户的选择才去问。
                 - 不编造命令输出、不假装跑过工具、不虚报结果。
@@ -104,6 +105,11 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              # 控制每次 read 的输出体积；超限会返回分页 footer，按 offset/limit 继续读。
+              readLimit: 400
+              readMaxLineLength: 1000
+              readMaxBytes: 12288
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:

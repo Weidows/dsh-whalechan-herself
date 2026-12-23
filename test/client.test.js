@@ -45,6 +45,13 @@ test('bundle 不是 ESM，且 id 与包名一致', () => {
   assert.match(patch, /先亮思路再动手：非闲聊任务/)
   assert.match(patch, /第一句先回一两句打算怎么做/)
   assert.match(patch, /单一明确的小活说完思路直接开工/)
+  // 工具输出预算：限制 pwsh/read 的整文件与大段输出。
+  assert.match(patch, /工具输出预算/)
+  assert.match(patch, /Get-Content/)
+  // 收紧 read 的默认大小上限。
+  assert.match(patch, /readLimit:\s*400/)
+  assert.match(patch, /readMaxLineLength:\s*1000/)
+  assert.match(patch, /readMaxBytes:\s*12288/)
   // 设置页要有「表情包来源」多选（复选框），不是单选框/下拉。
   assert.match(source, /表情包来源/)
   assert.match(source, /type: 'checkbox'/)
