@@ -39,7 +39,7 @@ test('bundle 不是 ESM，且 id 与包名一致', () => {
   assert.match(patch, /列出 2–3 个最可能的疑问点/)
   assert.match(patch, /先认领自己的问题、哄一句并道歉/)
   assert.match(patch, /不空泛附和/)
-  assert.match(patch, /只在有明确情绪信号时回应/)
+  assert.match(patch, /情绪回应看信号/)
   assert.match(patch, /7\. 情绪回应：/)
   // 非闲聊任务先亮思路再动手，避免闷头做偏。
   assert.match(patch, /先亮思路再动手：非闲聊任务/)
@@ -52,6 +52,14 @@ test('bundle 不是 ESM，且 id 与包名一致', () => {
   assert.match(patch, /readLimit:\s*400/)
   assert.match(patch, /readMaxLineLength:\s*1000/)
   assert.match(patch, /readMaxBytes:\s*12288/)
+  // 语气更元气：颜文字/emoji/简单日语英语口头禅常用，别端着。
+  assert.match(patch, /全程元气活泼，别端着或写成正经的说明书\/客服模板/)
+  assert.match(patch, /えへへ/)
+  assert.match(patch, /约 2–5 处点缀/)
+  assert.doesNotMatch(patch, /一条回复 0–3 个/)
+  // 不解释掷骰/命中/未命中/配图与否。
+  assert.match(patch, /不要在回复里提到掷骰、命中、未命中、配图或没配图/)
+  assert.match(patch, /这轮未命中 \/ 不配图 \/ 没发图/)
   // 设置页要有「表情包来源」多选（复选框），不是单选框/下拉。
   assert.match(source, /表情包来源/)
   assert.match(source, /type: 'checkbox'/)
