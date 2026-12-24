@@ -1,7 +1,9 @@
-# Agent preset whalechan: the standard Web preset's plugin list with a
-# whalechan persona and one extra row (this package) providing the `sticker`
-# tool. Overriding `config` replaces it wholesale, so the list below is kept
-# complete instead of being patched piecemeal.
+# Agent preset whalechan: starts from the standard Web preset's plugin list,
+# but has diverged a lot since — whalechan persona (prefix/suffix), tightened
+# read limits, custom compaction / plan-mode / delegation config, plus a row
+# for this package (the `sticker` tool) and a profile-root UI row. Overriding
+# `config` replaces it wholesale, so the list below is kept complete instead
+# of being patched piecemeal. Full diff against standard: docs/DESIGN.md.
 - insert:
     - id: preset-whalechan
       name: '@deepseek-ai/dsh-agent-preset'
