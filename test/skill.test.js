@@ -16,6 +16,7 @@ import {
   listSkills,
   loadLedger,
   parseSkillFrontmatter,
+  readSkillDetail,
   recordSkillUse,
   registerSkillHooks,
   restoreArchivedSkill,
@@ -448,5 +449,29 @@ test('archiveSkillDir 重名不会覆盖', async () => {
     const second = await archiveSkillDir(memHome, 'foo', t)
     assert.notEqual(first, second)
     assert.ok(second.endsWith('-1'))
+  })
+})
+
+test('readSkillDetail：返回 SKILL.md 原文与附属文件，非法目录名拒绝', async () => {
+  await withHome(async (memHome) => {
+    await writeSkill(memHome, 'demo', { name: 'demo', description: 'Demo skill.' })
+    const folder = join(skillsDir(memHome), 'demo')
+    await mkdir(join(folder, 'references'), { recursive: true })
+    await writeFile(join(folder, 'references', 'topic.md'), 'notes\n', 'utf8')
+
+    const detail = await readSkillDetail(memHome, 'demo')
+    assert.equal(detail.name, 'demo')
+    assert.equal(detail.description, 'Demo skill.')
+    assert.equal(detail.path, join(folder, 'SKILL.md'))
+    assert.match(detail.content, /^---\nname: demo/)
+    // 附属文件按相对路径列出，且不含 SKILL.md 自己
+    assert.deepEqual(detail.files, ['references/topic.md'])
+
+    // 只有单段目录名合法：父目录、内部目录、斜杠都不许
+    for (const bad of ['../etc', '.archive', 'a/b', 'a\\b', '']) {
+      await assert.rejects(() => readSkillDetail(memHome, bad), /无效的 skill 目录名/)
+    }
+    // 不存在的 skill 报不存在
+    await assert.rejects(() => readSkillDetail(memHome, 'nope'), /skill 不存在：nope/)
   })
 })
