@@ -1,6 +1,6 @@
 {
   "name": "dsh-whalechan-herself",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "DSH Agent 预设：鲸鱼娘（DeepSeek娘）——完整干活能力 + 人设 + skill 自进化，开工吐槽、收工讨饭，按概率发表情包（左侧栏 🐟鲸鱼娘 面板可调）。",
   "type": "module",
   "main": "lib/index.js",
