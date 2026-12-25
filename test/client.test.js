@@ -212,3 +212,35 @@ test('预设里的行都还能解析：一行坏了整个预设就是「加载�
     assert.match(name, /^@deepseek-ai\/dsh-[a-z0-9-]+(\/tools)?$/, `行名 "${name}" 带了不认识的子路径`)
   }
 })
+
+test('进度播报降频，且开头只写累计总进度', () => {
+  // 别每两步刷一行，改成每四到六个工具调用一次；连着一堆调用没百分比就是没报。
+  assert.match(patch, /间隔不超过四到六个调用/)
+  assert.doesNotMatch(patch, /每隔两三个调用说一行进度/)
+  // 第一句就要带 `[0%]`，不能等到干到一半才第一次出现百分比。
+  assert.match(patch, /并且直接带上 `\[0%\]`/)
+  // 开头不再是写死的 `[进度]`，也不是「总进度 + 本批增量」，只写一个累计百分比。
+  assert.match(patch, /`\[35%\] /)
+  assert.doesNotMatch(patch, /\[35%\+10%\]/)
+  assert.doesNotMatch(patch, /`\[进度\] 看完配置了/)
+  // 允许原地重复、也允许倒退。
+  assert.match(patch, /允许原地重复、也允许倒退/)
+})
+
+test('技能面板：左列表右正文，正文按 Markdown 渲染', () => {
+  // 点击左侧条目切换右栏，不再就地展开；正文用内置渲染器，不引外部库。
+  assert.match(source, /function inlineMd/)
+  assert.match(source, /function renderMarkdown/)
+  assert.match(source, /const detailPane = \(\) =>/)
+  assert.match(source, /从左边选一个 skill 看正文/)
+  assert.match(source, /flex: '0 0 240px'/) // 左栏定宽，右栏 flex:1
+  assert.match(source, /action: 'detail'/) // 点条目才拉正文
+  // 渲染只产出 React 元素：不得走 innerHTML，外链只放行 http(s)。
+  assert.doesNotMatch(source, /\.innerHTML\s*=/, '渲染不能走 innerHTML 赋值')
+  assert.ok(source.includes('https?:\\/\\/'), '外链判定只放行 http(s)')
+  // 两栏要撑满面板剩余高度：不许再钉死 maxHeight（那会把内容锁成半屏却仍出滚动条）。
+  assert.doesNotMatch(source, /maxHeight: 520/, '两栏不能钉死高度，要 flex 撑满')
+  assert.match(source, /display: tab === 'skills' \? 'flex' : 'none'/)
+  // 外层容器不许自己滚动，滚动交给两栏。
+  assert.match(source, /overflow: 'hidden'[\s\S]{0,80}h\(SkillsPanel/)
+})
