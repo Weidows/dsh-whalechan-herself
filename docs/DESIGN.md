@@ -61,6 +61,7 @@ README 只讲「装完什么样」；这里放怎么做的、为什么这么做�
 - **账本**：`skills/.ledger.json` 记每个 skill 的创建时间、使用次数、最后活动；模型调 `skill` 工具加载时经 `tools/result` 自动记一次。
 - **curator**：闲置 2 小时且距上次满 7 天时自动跑一次——14 天未用标 `stale`，30 天未用挪进 `skills/.archive/<name>-<UTC时间戳>/`（**只归档不删除，可恢复**）；pinned 跳过，再次使用自动复活。
 - **面板与详情接口**：`skills.json` 路由 `GET` 出全景，`POST { action: 'restore', name }` 恢复归档，`POST { action: 'detail', name }` 返回单个 skill 的 SKILL.md 原文（去掉 frontmatter 后显示）、绝对路径与同目录附属文件清单。目录名只接受单段，`../`、`a/b`、`.archive`、空串一律拒；前端把「读取中（`null` 哨兵）/ 失败（`{ error }`）/ 正文」三态分开，正文按目录名缓存，点「刷新」才清。
+- **面板布局**：左栏定宽列表（名字 / 状态 / 次数 / 一句话描述，选中项高亮），右栏渲染选中项的 SKILL.md，两栏各自滚动。Markdown 用 `lib/client.js` 里的 `renderMarkdown` 现渲染——标题 / 列表 / 表格 / 代码块 / 引用 / 分隔线 / 行内强调，全部产出 React 元素、不走 `innerHTML`，链接只放行 `http(s)`。客户端 bundle 只能 require 宿主暴露的模块，所以刻意不引外部 Markdown 库。
 
 ## persona 分段
 
