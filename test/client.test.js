@@ -130,7 +130,7 @@ test('没有 slots 服务时安静退出，不炸整个页面', () => {
   assert.doesNotThrow(() => mod.apply({ get: () => undefined }))
 })
 
-test('面板只有对比/技能/设置三个页签，记忆相关页签已撤下', () => {
+test('面板有对比/技能/设置/Jo-肥鱼四个页签，记忆相关页签已撤下', () => {
   let captured
   new Function('window', source)({ __ModuleLoader__: { load: (entry) => (captured = entry) } })
 
@@ -156,11 +156,16 @@ test('面板只有对比/技能/设置三个页签，记忆相关页签已撤下
   const page = registered.find((entry) => entry.decl.name === 'main')
   const tree = page.component().type({ visible: true })
   assert.equal(tree.type, 'div')
-  // 三个页签按钮都在，设置视图已挂载（只是切换显示）。
+  // 四个页签按钮都在，设置视图已挂载（只是切换显示）。
   const text = JSON.stringify(tree)
   assert.match(text, /harness对比/)
   assert.match(text, /技能/)
   assert.match(text, /设置/)
+  assert.match(text, /Jo-肥鱼/)
+  assert.match(source, /JO_API = '\/plugins\/dsh-whalechan-herself\/jo-feiyu\.json'/)
+  assert.match(source, /添加小号/)
+  assert.match(source, /白名单/)
+  assert.match(source, /专用提示词/)
   assert.doesNotMatch(text, /🐟️の日记/)
   assert.doesNotMatch(text, /主人的档案/)
   // 设置页签内容以子组件挂载（active=true）。

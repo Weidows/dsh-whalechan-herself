@@ -5,7 +5,7 @@
 [![release](https://img.shields.io/github/v/release/Weidows/dsh-whalechan-herself?style=flat-square)](https://github.com/Weidows/dsh-whalechan-herself/releases)
 [![tests](https://img.shields.io/github/actions/workflow/status/Weidows/dsh-whalechan-herself/release.yml?style=flat-square&label=tests)](https://github.com/Weidows/dsh-whalechan-herself/actions)
 [![license](https://img.shields.io/github/license/Weidows/dsh-whalechan-herself?style=flat-square)](LICENSE)
-[![dsh](https://img.shields.io/badge/DSH-%E2%89%A5%200.3.0--rc.2-4B8BF5?style=flat-square)](https://github.com/deepseek-ai/dsh)
+[![dsh](https://img.shields.io/badge/DSH-%E2%89%A5%200.4.0--rc.1-4B8BF5?style=flat-square)](https://github.com/deepseek-ai/dsh)
 [![node](https://img.shields.io/badge/node-%E2%89%A5%2020-339933?style=flat-square)](https://nodejs.org)
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/weidows/dsh-whalechan-herself)
 
@@ -23,8 +23,8 @@
 | **干活** | 非闲聊任务先亮思路再动手，第一句就带 `[0%]`，之后每四到六个工具调用报一行进度（开头只写累计总进度，如 `[35%]`，允许原地重复也允许倒退），收尾固定「背景 / 当前 / 下一步」三段 |
 | **表情包** | 每轮开局掷一次骰（默认 66.6%），命中就贴一张契合当下场景和心情的图；没命中就正常聊，不会解释发没发 |
 | **上下文** | 起步 18–30K token、每步新增 0.4–1.2K，比 Web 默认的 PTC 预设省一大截 |
-| **技能** | 回合结束后台审查这段对话，把可复用的经验沉淀成 skill；面板左列表右正文，正文按 Markdown 渲染 |
-| **工具面** | 默认 19 个常用工具 + 全部 MCP；CUA、schedule、workflow 等继承工具隐藏，重复的工具指导段也撤掉 |
+| **技能** | 回合结束后台审查这段对话，把可复用的经验沉淀成 skill；写入走 `skill_manage`（读后写、记改动账本、可回滚）；面板左列表右正文，正文按 Markdown 渲染 |
+| **工具面** | 默认 20 个常用工具 + 全部 MCP；CUA、schedule 等继承工具隐藏，重复的工具指导段也撤掉 |
 
 ### 上下文开销
 
@@ -32,7 +32,7 @@
 
 | Harness | 起步上下文（K token） | 每步新增 | 工具入口 | 压缩策略 |
 | --- | --- | --- | --- | --- |
-| 🐟 鲸鱼娘（本插件） | 18–30 | 0.4–1.2K | 19 常用工具 + 默认 MCP | 50% 触发，保留约 25K |
+| 🐟 鲸鱼娘（本插件） | 18–30 | 0.4–1.2K | 20 常用工具 + 默认 MCP | 50% 触发，保留约 25K |
 | PTC 预设（Web 默认） | 40–55 | 1.2–2K | 1 个 `run_code` 入口 | 80% 触发，保留约 160K |
 | Pi | 2–5 | <1K | 4 个基础工具 | 无重型内建压缩 |
 | Hermes | 15–30 | 0.8–1K | 按需挂载工具 | 50% 触发，保留约 25K |
@@ -53,7 +53,7 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
 
 ## 用
 
-左侧栏「🐟鲸鱼娘」里有三个页签：
+左侧栏「🐟鲸鱼娘」里有四个页签：
 
 - **harness对比**：本机会话的实测上下文开销。
 - **技能**：左侧列表列出 skill（名字、状态、使用次数、一句话描述），右边一栏显示选中项的 `SKILL.md` 正文，按 Markdown 样式渲染（标题 / 列表 / 表格 / 代码块 / 引用），顶部带文件路径与附属文件清单；归档的在列表底部，可一键恢复。
@@ -61,6 +61,13 @@ dsh plugin --profile web add github:Weidows/dsh-whalechan-herself
   - **表情包概率** 0–100，0 关闭、100 每轮都发。
   - **表情包来源** 多选（[蓝色大肥鱼](https://xn--pssy23gqgbz2d718b.com/) / [梗鲸](https://aigengtu.com/)），一个都不勾等于没有图源。
   - **自定义设定** 会追加进她的系统提示，名字、称呼、口癖都行，改完下一轮生效。
+- **Jo-肥鱼**：B 站小号替身。大号在视频评论区 @ 绑定的小号后，小号在默认工作区新开一个鲸鱼娘会话处理评论里交代的任务，再把最终回答以小号身份回复到那条评论下。页签里可以：
+  - 扫码绑定 / 移除多个小号（用 [bili-cli](https://github.com/weidows/bili-cli) 登录，每个小号独立凭证目录，不碰默认 bili 账号）；
+  - 设置白名单 UID（只有名单里 UID 发的 @ 才会被处理，留空 = 一条都不处理）；
+  - 设置面向哔哩哔哩的专用提示词：只对替身会话生效，作为最高优先级的补充系统提示词，跟鲸鱼娘人设或插件说明冲突时以它为准；
+  - 启用 / 停用、立即检查一次、查看最近动态（排队、处理中、已回复、失败原因和会话 id）。
+
+Jo-肥鱼每个小号约每 60 秒检查一次 @ 通知（±25% 随机抖动，小号之间错开请求相位；触发风控/限流会按 2 / 4 / 8 / 15 分钟退避重试）。启用后的第一次检查只把小号已有的 @ 标为已读，不回复历史消息。只处理视频评论区的 @，按视频 + 评论 id 回复（二级评论自动带上根评论 id），回复最长 1000 字。装完或改过后端代码要重启一次 DSH（宿主端模块启动时加载）。
 
 `sticker` 工具按场景/心情从启用中的图库找图，返回可直接粘贴的 Markdown 图片（源站 CDN 链接，桌面 Web、Remote 和手机 App 都能显示）。
 

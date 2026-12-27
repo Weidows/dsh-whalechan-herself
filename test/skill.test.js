@@ -9,6 +9,9 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import {
+  noteSkillFileRead,
+  normalizeSkillDirName,
+  normalizeSkillRelativePath,
   SKILL_REVIEW_ALLOWED_TOOLS,
   applyTransitions,
   archiveSkillDir,
@@ -17,11 +20,13 @@ import {
   loadLedger,
   parseSkillFrontmatter,
   readSkillDetail,
+  readWriteLedger,
   recordSkillUse,
   registerSkillHooks,
   restoreArchivedSkill,
   reviewLogPathOf,
   runCuratorIfDue,
+  runSkillManage,
   scanLiveSkills,
   skillReviewPrompt,
   skillsDir,
@@ -184,7 +189,7 @@ test('按模型请求步数计数：单回合多步就能触发，turn/end 后�
       },
     })
     try {
-      registerSkillHooks(h.ctx, { skillReviewInterval: 3, skillReviewTimeoutMs: 0 })
+      registerSkillHooks(h.ctx, { skillReviewInterval: 3, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
       const main = makeAgent('sess-1', memHome)
       h.emit('agent/created', { agent: main })
 
@@ -219,7 +224,7 @@ test('只有 completed 的回合结束才触发；aborted 不触发；被拒绝�
   await withHome(async (memHome) => {
     const h = makeHarness({ resolveActivation: () => new Promise(() => {}) })
     try {
-      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0 })
+      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
       const main = makeAgent('sess-2', memHome)
       h.emit('agent/created', { agent: main })
       await h.preStep(main, 1)
@@ -243,7 +248,7 @@ test('审查子代理：自动限制工具，且它自己的步数和回合结�
       resolveActivation: () => new Promise((resolve) => (resolveStart = resolve)),
     })
     try {
-      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0 })
+      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
       const main = makeAgent('sess-3', memHome)
       h.emit('agent/created', { agent: main })
       await h.preStep(main, 1)
@@ -288,7 +293,7 @@ test('用户下一回合开始时，尚未跑完的后台审查立即被取消�
     })
     let disposeCalls = 0
     try {
-      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0 })
+      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
       const main = makeAgent('sess-4', memHome)
       h.emit('agent/created', { agent: main })
       await h.preStep(main, 1)
@@ -315,7 +320,7 @@ test('主代理自己 write/edit 技能目录会清零计数；写目录外的�
   await withHome(async (memHome) => {
     const h = makeHarness({ resolveActivation: () => new Promise(() => {}) })
     try {
-      registerSkillHooks(h.ctx, { skillReviewInterval: 3, skillReviewTimeoutMs: 0 })
+      registerSkillHooks(h.ctx, { skillReviewInterval: 3, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
       const main = makeAgent('sess-5', memHome)
       h.emit('agent/created', { agent: main })
       await h.preStep(main, 1)
@@ -352,7 +357,7 @@ test('tools/result 里 skill 工具的使用仍会记到账本', async () => {
     await writeSkill(memHome, 'foo')
     const h = makeHarness()
     try {
-      registerSkillHooks(h.ctx, { skillReviewInterval: 5, skillReviewTimeoutMs: 0 })
+      registerSkillHooks(h.ctx, { skillReviewInterval: 5, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
       const main = makeAgent('sess-6', memHome)
       h.emit('agent/created', { agent: main })
       h.emit('tools/result', { agent: main, name: 'skill', arguments: { name: 'foo' } })
@@ -473,5 +478,205 @@ test('readSkillDetail：返回 SKILL.md 原文与附属文件，非法目录名�
     }
     // 不存在的 skill 报不存在
     await assert.rejects(() => readSkillDetail(memHome, 'nope'), /skill 不存在：nope/)
+  })
+})
+
+test('空闲队列：回合结束后先静默一会儿再 fork，不立刻抢资源', async () => {
+  await withHome(async (memHome) => {
+    const h = makeHarness({
+      resolveActivation: () =>
+        Promise.resolve({ childId: 'c', result: new Promise(() => {}), dispose: async () => {} }),
+    })
+    try {
+      registerSkillHooks(h.ctx, {
+        skillReviewInterval: 2,
+        skillReviewTimeoutMs: 0,
+        skillReviewSettleMs: 60,
+        skillReviewIdlePollMs: 10,
+      })
+      const main = makeAgent('sess-idle', memHome)
+      h.emit('agent/created', { agent: main })
+      await h.preStep(main, 1)
+      await h.preStep(main, 2)
+      h.emit('session/event', main.session, completedTurn(main))
+      assert.equal(h.specs.length, 0, '刚结束时还在静默窗口里，不 fork')
+      await waitFor(() => h.specs.length === 1)
+    } finally {
+      h.cleanup()
+    }
+  })
+})
+
+test('空闲队列：用户中途回来会重新计时', async () => {
+  await withHome(async (memHome) => {
+    const h = makeHarness({
+      resolveActivation: () =>
+        Promise.resolve({ childId: 'c', result: new Promise(() => {}), dispose: async () => {} }),
+    })
+    try {
+      registerSkillHooks(h.ctx, {
+        skillReviewInterval: 2,
+        skillReviewTimeoutMs: 0,
+        skillReviewSettleMs: 200,
+        skillReviewIdlePollMs: 10,
+      })
+      const main = makeAgent('sess-idle-2', memHome)
+      h.emit('agent/created', { agent: main })
+      await h.preStep(main, 1)
+      await h.preStep(main, 2)
+      h.emit('session/event', main.session, completedTurn(main))
+      await sleep(150)
+      assert.equal(h.specs.length, 0)
+      // 用户又发了一轮：静默窗口从这一刻重新计
+      await h.preStep(main, 1)
+      await sleep(100)
+      assert.equal(h.specs.length, 0, '重新计时后 200ms 还没到')
+      await waitFor(() => h.specs.length === 1)
+    } finally {
+      h.cleanup()
+    }
+  })
+})
+
+test('空闲队列：静默窗口再长，超过 maxAge 也强制起审查', async () => {
+  await withHome(async (memHome) => {
+    const h = makeHarness({
+      resolveActivation: () =>
+        Promise.resolve({ childId: 'c', result: new Promise(() => {}), dispose: async () => {} }),
+    })
+    try {
+      registerSkillHooks(h.ctx, {
+        skillReviewInterval: 2,
+        skillReviewTimeoutMs: 0,
+        skillReviewSettleMs: 600000,
+        skillReviewMaxAgeMs: 30,
+        skillReviewIdlePollMs: 10,
+      })
+      const main = makeAgent('sess-idle-3', memHome)
+      h.emit('agent/created', { agent: main })
+      await h.preStep(main, 1)
+      await h.preStep(main, 2)
+      h.emit('session/event', main.session, completedTurn(main))
+      assert.equal(h.specs.length, 0)
+      await waitFor(() => h.specs.length === 1)
+    } finally {
+      h.cleanup()
+    }
+  })
+})
+
+test('skill_manage：新建不必先读，覆盖前必须读过，改完能回滚', async () => {
+  await withHome(async (memHome) => {
+    const created = await runSkillManage(memHome, {
+      action: 'write',
+      name: 'demo',
+      content: '---\nname: demo\ndescription: Demo skill.\n---\n\n# demo\n\nv1\n',
+    })
+    assert.equal(created.ok, true)
+    assert.equal(created.path, 'SKILL.md')
+
+    // 别人直接改了盘上的文件，随后 patch 应被守卫挡回
+    const target = join(skillsDir(memHome), 'demo', 'SKILL.md')
+    await writeFile(target, '---\nname: demo\ndescription: Demo skill.\n---\n\n# demo\n\nv2\n', 'utf8')
+    await assert.rejects(
+      () => runSkillManage(memHome, { action: 'patch', name: 'demo', old_string: 'v2', new_string: 'v3' }),
+      /read 一次再写/,
+    )
+
+    // read 一次之后 patch 通过
+    const read = await runSkillManage(memHome, { action: 'read', name: 'demo' })
+    assert.match(read.content, /v2/)
+    const patched = await runSkillManage(memHome, { action: 'patch', name: 'demo', old_string: 'v2', new_string: 'v3' })
+    assert.equal(patched.ok, true)
+    assert.match(await readFile(target, 'utf8'), /v3/)
+
+    // 账本记了两次改动，回滚回到上一次内容
+    const ledger = await readWriteLedger(memHome, 0)
+    assert.equal(ledger.length, 2)
+    const rolled = await runSkillManage(memHome, { action: 'rollback', name: 'demo' })
+    assert.equal(rolled.ok, true)
+    assert.match(await readFile(target, 'utf8'), /v2/)
+  })
+})
+
+test('skill_manage：frontmatter 不合规、删 SKILL.md、越界路径都被拒', async () => {
+  await withHome(async (memHome) => {
+    await assert.rejects(
+      () => runSkillManage(memHome, { action: 'write', name: 'no-fm', content: 'no frontmatter\n' }),
+      /frontmatter/,
+    )
+    await assert.rejects(
+      () =>
+        runSkillManage(memHome, {
+          action: 'write',
+          name: 'bad-name',
+          content: '---\nname: other\ndescription: x\n---\n',
+        }),
+      /必须与目录名/,
+    )
+    await runSkillManage(memHome, {
+      action: 'write',
+      name: 'ok',
+      content: '---\nname: ok\ndescription: y\n---\n\nbody\n',
+    })
+    await assert.rejects(() => runSkillManage(memHome, { action: 'remove', name: 'ok' }), /SKILL.md 不能删/)
+    assert.equal(normalizeSkillRelativePath('../evil.md'), null)
+    assert.equal(normalizeSkillRelativePath('docs/a.md'), null)
+    assert.equal(normalizeSkillRelativePath('references/topic.md'), 'references/topic.md')
+    assert.equal(normalizeSkillDirName('.archive'), null)
+    assert.equal(normalizeSkillDirName('a/b'), null)
+    assert.equal(normalizeSkillDirName('ok'), 'ok')
+  })
+})
+
+test('read 工具看过技能库文件后，skill_manage 才允许覆盖它', async () => {
+  await withHome(async (memHome) => {
+    const folder = await writeSkill(memHome, 'demo')
+    const content = '---\nname: demo\ndescription: Rewritten.\n---\n\nbody\n'
+    // 没读过：拒绝
+    await assert.rejects(() => runSkillManage(memHome, { action: 'write', name: 'demo', content }), /必须先 read/)
+    // 读过（read 工具路径）：放行
+    await noteSkillFileRead(memHome, join(folder, 'SKILL.md'))
+    const written = await runSkillManage(memHome, { action: 'write', name: 'demo', content })
+    assert.equal(written.ok, true)
+    assert.match(await readFile(join(folder, 'SKILL.md'), 'utf8'), /Rewritten/)
+  })
+})
+
+test('审查子代理工具限制：restrict 不认识 skill_manage 时剔掉它再重试', async () => {
+  await withHome(async (memHome) => {
+    let resolveStart
+    const h = makeHarness({
+      resolveActivation: () => new Promise((resolve) => (resolveStart = resolve)),
+    })
+    const attempts = []
+    try {
+      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
+      const main = makeAgent('sess-restrict', memHome)
+      h.emit('agent/created', { agent: main })
+      await h.preStep(main, 1)
+      await h.preStep(main, 2)
+      h.emit('session/event', main.session, completedTurn(main))
+
+      const child = makeAgent('review-child-2', memHome, { subagent: true, parentSession: main.id })
+      child.ctx.tools.restrict = (rule) => {
+        attempts.push(rule.allow)
+        if (rule.allow.includes('skill_manage')) {
+          throw new Error('unknown inherited tool "skill_manage"; known inherited tools: skill, read, grep, glob')
+        }
+      }
+      h.emit('agent/created', { agent: child })
+      assert.equal(attempts.length, 2, '第一次带着 skill_manage 失败，剔掉后重试')
+      assert.ok(!attempts[1].includes('skill_manage'))
+      assert.deepEqual(attempts[1], ['skill', 'read', 'grep', 'glob'])
+
+      resolveStart({
+        childId: child.id,
+        result: Promise.resolve({ stopReason: 'completed', output: [] }),
+        dispose: async () => {},
+      })
+    } finally {
+      h.cleanup()
+    }
   })
 })

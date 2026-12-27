@@ -56,8 +56,8 @@ async function withRoute(chance, run) {
   )
 
   try {
-    // config.json + usage.json + skills.json 三条都归 profile 根那行（config.uiOnly）。
-    assert.equal(routes.length, 3)
+    // config.json + usage.json + skills.json + jo-feiyu.json 四条都归 profile 根那行（config.uiOnly）。
+    assert.equal(routes.length, 4)
     const config = routes.find((route) => route.path === ROUTE)
     assert.ok(config, `必须有 ${ROUTE}`)
     assert.equal(config.kind, 'exact')
@@ -67,6 +67,9 @@ async function withRoute(chance, run) {
     const skills = routes.find((route) => route.path === '/plugins/dsh-whalechan-herself/skills.json')
     assert.ok(skills, '必须有 skills.json')
     assert.equal(skills.kind, 'exact')
+    const jo = routes.find((route) => route.path === '/plugins/dsh-whalechan-herself/jo-feiyu.json')
+    assert.ok(jo, '必须有 jo-feiyu.json')
+    assert.equal(jo.kind, 'exact')
     await run(config.handler, home)
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME
@@ -159,8 +162,12 @@ test('自定义设定注册成人设段，挂在 persona 后缀前一位并现�
       logger: { warn: () => {} },
     })
 
-    // 现在只挂自定义设定一段。
-    assert.equal(sections.length, 1)
+    // 自定义设定 + Jo-肥鱼 哔哩哔哩专用设定两段。
+    assert.equal(sections.length, 2)
+    const jo = sections.find((section) => section.name === 'jo-feiyu:bilibili')
+    assert.ok(jo, 'Jo-肥鱼 段要注册')
+    assert.equal(jo.order, 10250, '排在 persona 后缀之后（更高优先级）')
+    assert.equal(jo.text({ session: { id: 'session-not-jo' } }), '', '普通会话不出内容')
     const custom = sections.find((section) => section.name === CUSTOM_SECTION)
     assert.ok(custom)
     assert.equal(custom.order, 10199)
