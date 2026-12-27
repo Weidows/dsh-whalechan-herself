@@ -60,6 +60,7 @@ README 只讲「装完什么样」；这里放怎么做的、为什么这么做�
 - **触发（对齐 Hermes）**：按模型请求步计数（每个被接受的 `agent/pre-step` 加一，单回合多个工具/请求步也算；默认 15，`skillReviewInterval` 可调），回合正常结束（`turn/end` 且 completed）后清零并排队。不在主对话里插任何消息，不影响正在做的任务。
 - **空闲避让（对齐 Hermes `review_idle_queue`）**：计数达标后不立刻 fork，先进队列等静默窗口——回合结束后 15s 内没有新回合才起审查（`skillReviewSettleMs`）；用户中途发新消息就把窗口重新计时；排队超过 30 分钟（`skillReviewMaxAgeMs`）不再等。队列按 5s 轮询，空了就停表不空转。这样刚敲完一句又接一句时不会撞上后台审查抢资源。
 - **后台审查**：`ctx.subagents.startActivation({ provider: 'fork', delivery: 'caller' })` 起一个独立 fork 子代理，只继承父会话已完成的回合快照，用自己的上下文审查刚结束的对话并按需新建/更新 skill；用户下一回合开始时旧审查立即取消（主任务优先），单次超时 120s 也会中止。审查子代理工具被限定为 `skill` / `read` / `grep` / `glob` / `skill_manage`——**没有 `write`/`edit`**，写入一律走结构化通道；`restrict` 若因 `skill_manage` 尚未出现在继承工具面而报未知工具，按报错里的名字剔掉后重试一次。审查结论记在 `skills/.review_log.jsonl`。description 自律 ≤60 字符、总数控制在 20 个以内（catalog 整表替换，多了 token 涨得快）。
+- **入库复验（独立只读）**：审查子代理经 `skill_manage` 写下的每个文件都会在账本里记下写入方 `agent` id（账本条目带 `id`）。审查结束后，起第二个 `fork` 子代理（label `skill-review-verify`，工具只读 `skill` / `read` / `grep` / `glob`），对照父会话真实记录逐条给出 `{"keep":[...],"reject":[...]}`。整文件的所有改动都被 keep 才保留，否则把该文件恢复到本次审查最早的 `before`；解析失败、取消、超时、出错一律按未通过回滚——**未复验不入库**。结论写进 `.review_log.jsonl` 的 `verify` 字段；审查提示词也同步说明这个门槛。
 - **skill_manage（结构化写入，对齐 Hermes 的 skill_manage + skill_ledger）**：`action` 取 `list` / `read` / `write` / `patch` / `remove` / `rollback`。三条硬约束由代码强制，不靠提示词自觉：① **读后写**——覆盖已有文件前必须在本进程里 read 过它（`read` 工具或 `action=read` 都算），且读完之后文件 mtime 没变，否则拒绝并要求重读；② **路径白名单**——只认 `SKILL.md` 与 `references/` `templates/` `scripts/` 下一层文件，目录名单段、不以点开头，`../` 一律拒；③ **改动账本**——每次 write/patch/remove 把原文记进 `.skill_ledger.jsonl`（超 4MB 只留最近 1000 条），`rollback` 按文件回退到上一版。另外写 `SKILL.md` 时校验 frontmatter 的 `name` 与目录名一致、`description` 非空——DSH 靠它建技能目录，写歪了在那边就是看不见的技能。主代理自己用 `skill_manage` / `write` / `edit` 改了 `skills/` 目录会把计数清零。
 - **账本**：`skills/.ledger.json` 记每个 skill 的创建时间、使用次数、最后活动；模型调 `skill` 工具加载时经 `tools/result` 自动记一次。
 - **curator**：闲置 2 小时且距上次满 7 天时自动跑一次——14 天未用标 `stale`，30 天未用挪进 `skills/.archive/<name>-<UTC时间戳>/`（**只归档不删除，可恢复**）；pinned 跳过，再次使用自动复活。
@@ -82,12 +83,12 @@ README 只讲「装完什么样」；这里放怎么做的、为什么这么做�
 
 `lib/surface.js` 在鲸鱼娘预设内安装两层守卫，只影响选了这个预设的 Agent，不碰 `standard`/`ptc` 等其他预设：
 
-- **工具面**：默认保留 20 个常用工具（`pwsh` `read` `write` `edit` `apply_patch` `glob` `grep` `read_image` `job_list` `job_output` `job_kill` `web_search` `web_fetch` `ask_user_question` `todo_write` `skill` `skill_manage` `subagent` `session_search` `sticker`），并**默认打开 MCP**：所有 `mcp__*` 工具（含会话中途新增的 MCP 工具）与 `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` 保留。其他继承来的 preset / 宿主 / profile 插件工具（CUA、schedule、present、config、wakatime、terminal、worktree、plugin_manager 等）用 `tools.restrict` 隐藏；默认实现根据继承工具名单算 deny 列表，MCP 工具名不需要写死。`mcp: false` 可关回纯白名单；`allowedTools` 可替换 20 个基础工具。
+- **工具面**：默认保留 23 个常用工具（`pwsh` `read` `write` `edit` `apply_patch` `glob` `grep` `read_image` `job_list` `job_output` `job_kill` `web_search` `web_fetch` `ask_user_question` `todo_write` `get_goal` `create_goal` `update_goal` `skill` `skill_manage` `subagent` `session_search` `sticker`），并**默认打开 MCP**：所有 `mcp__*` 工具（含会话中途新增的 MCP 工具）与 `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` 保留。其他继承来的 preset / 宿主 / profile 插件工具（CUA、schedule、present、config、wakatime、terminal、worktree、plugin_manager 等）用 `tools.restrict` 隐藏；默认实现根据继承工具名单算 deny 列表，MCP 工具名不需要写死。`mcp: false` 可关回纯白名单；`allowedTools` 可替换 20 个基础工具。
 - **系统段白名单**：`system-prompt/assemble` 保留 `harness:identity`、`deployment:persona-prefix` / `deployment:persona-suffix`、`harness:source`、`context:file-reference`、`whalechan:custom`；MCP 打开时额外保留 `mcp:*` 与 `mcp-resource-servers` 说明段。`tool:*` 工具指导、`computer-use:*`、`genui:fence`、`ui:deliverable-file-references`、`app:web-surface` 等重复或低价值段置空（空段会撤回已提交内容，新会话不会写入空块）。
 - **读取上限收紧**：`tool-fs` 配置 `readLimit: 400` / `readMaxLineLength: 1000` / `readMaxBytes: 12288`（原默认 2000 行 / 2000 字符 / 51200 字节）；超限会返回分页 footer，模型按 `offset/limit` 继续取。人设里也加入了「工具输出预算」硬规矩：`pwsh` 禁整文件 `Get-Content`、全量目录树和大日志，单次输出尽量 60–100 行 / 4KB；`read`/`grep` 先定位再取范围。
 - **会话中途切换预设**：空白会话可能先按 `standard` 创建、切到鲸鱼娘后才发首条消息，此时 `agent/created` 不会送到鲸鱼娘上下文；守卫会在 `agent/pre-step` 再补一次工具白名单（每 Agent 只生效一次）。旧会话历史里已经提交的重复系统段仍会保留到压缩，验证请新开鲸鱼娘会话。
 
-预设行（`cordis.patch.yml` 的插件表）仍保留 `standard` 的完整行以便按需放开：把 `tool-schedule` / `delegation` / `present` 等加入白名单即可恢复对应工具；也可以在预设行 `config` 里写 `allowedTools: [...]` 覆盖默认 20 个、写 `mcp: false` 关掉 MCP，或写 `compactSurface: false` 完全关掉守卫。默认行为和 20 个名字见 `lib/surface.js`。老会话沿用启动时的预设版本，重启后新建会话生效。
+预设行（`cordis.patch.yml` 的插件表）仍保留 `standard` 的完整行以便按需放开：把 `tool-schedule` / `delegation` / `present` 等加入白名单即可恢复对应工具；也可以在预设行 `config` 里写 `allowedTools: [...]` 覆盖默认 23 个、写 `mcp: false` 关掉 MCP，或写 `compactSurface: false` 完全关掉守卫。默认行为和 23 个名字见 `lib/surface.js`。老会话沿用启动时的预设版本，重启后新建会话生效。
 
 ## harness 对比数据来源
 
@@ -140,11 +141,12 @@ README 那张表是公开预测值（非公平跑分，真实值随 DSH 版本�
 | `lib/index.js` | `sticker` 工具、每轮掷骰、配置读写与技能路由；Jo-肥鱼 服务与系统段注册 |
 | `lib/jo-feiyu.js` | Jo-肥鱼：小号登录/白名单/@ 轮询、默认工作区新建会话并注入最高优先级提示词、等回答后调用 bili-cli 回复评论、jo-feiyu.json 路由 |
 | `lib/qr.js` | 纯 JS 二维码编码（字节模式、ECC M、版本 1–10、固定掩码 0）与 SVG data URL，给登录二维码用 |
-| `lib/surface.js` | 表面守卫：每 Agent 隐藏非白名单工具（默认 19 个常用工具 + MCP），并按 section 名过滤系统提示里的重复工具指导/CUA/UI 段（保留 `jo-feiyu:bilibili`） |
+| `lib/surface.js` | 表面守卫：每 Agent 隐藏非白名单工具（默认 23 个常用工具 + MCP，含 `todo_write` 与 goal 三件套），并按 section 名过滤系统提示里的重复工具指导/CUA/UI 段（保留 `jo-feiyu:bilibili`） |
+| `lib/verify-gate.js` | 验收提醒：本轮成功的 `write`/`edit`/`apply_patch` 记为未校验，之后成功的 `pwsh`/`bash` 才算校验；`agent/turn-stopping` 时仍未校验就 `agent.steer` 一条提醒（每轮一次，`verifyGate: false` 可关） |
 | `lib/stickers.js` | 索引缓存（ETag 条件请求 + 后台换新）、IDF 加权匹配、去重抽样 |
 | `lib/sources.js` | 表情包来源清单（id/名称/说明）与多选值规范化 |
 | `lib/memory.js` | 数据目录唯一真源（`$DSH_HOME/whalechan-herself`）：固定位置、测试隔离路径解析 |
-| `lib/skill.js` | skill 自进化：模型请求步计数/空闲队列避让/回合结束后台 fork 审查、`skill_manage` 结构化写入（读后写 + 改动账本 + 回滚）、使用账本、curator 状态流转与归档恢复、skills.json 路由（含 `detail`） |
+| `lib/skill.js` | skill 自进化：模型请求步计数/空闲队列避让/回合结束后台 fork 审查、审查后独立只读复验（keep/reject 与回滚）、`skill_manage` 结构化写入（读后写 + 改动账本 + 回滚）、使用账本、curator 状态流转与归档恢复、skills.json 路由（含 `detail`） |
 | `lib/chance.js` | 设置读写与钳位（概率 0–100 保留一位小数，自定义设定最多 2000 字）；位置固定，不再有 memHome 字段 |
 | `lib/usage.js` | 本机会话用量扫描：只读 `$DSH_HOME/sessions` 里最近几个鲸鱼娘会话，供 harness对比 页面显示实测中位 |
 | `lib/client.js` | 浏览器半端：左侧栏「🐟鲸鱼娘」面板（harness对比 / 技能 / 设置 / Jo-肥鱼 四页签合一） |

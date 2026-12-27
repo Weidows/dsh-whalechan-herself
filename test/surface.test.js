@@ -52,11 +52,12 @@ function guardContext() {
   }
 }
 
-test('默认白名单在 19 个左右且包含鲸鱼娘自身工具', () => {
-  assert.ok(DEFAULT_ALLOWED_TOOLS.length >= 18 && DEFAULT_ALLOWED_TOOLS.length <= 22)
-  assert.ok(DEFAULT_ALLOWED_TOOLS.includes('sticker'))
+test('默认白名单在 23 个左右：包含鲸鱼娘自身工具与 todo/goal 工具', () => {
+  assert.ok(DEFAULT_ALLOWED_TOOLS.length >= 22 && DEFAULT_ALLOWED_TOOLS.length <= 26)
+  for (const name of ['sticker', 'pwsh', 'todo_write', 'get_goal', 'create_goal', 'update_goal']) {
+    assert.ok(DEFAULT_ALLOWED_TOOLS.includes(name), `白名单应包含 ${name}`)
+  }
   assert.ok(!DEFAULT_ALLOWED_TOOLS.includes('diary'))
-  assert.ok(DEFAULT_ALLOWED_TOOLS.includes('pwsh'))
   assert.ok(!DEFAULT_ALLOWED_TOOLS.includes('workflow'))
   assert.ok(!DEFAULT_ALLOWED_TOOLS.includes('mcp__magpie-browser__browser'))
 })

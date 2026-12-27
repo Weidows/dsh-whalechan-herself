@@ -13,12 +13,16 @@ import {
   normalizeSkillDirName,
   normalizeSkillRelativePath,
   SKILL_REVIEW_ALLOWED_TOOLS,
+  SKILL_VERIFY_ALLOWED_TOOLS,
+  SKILL_VERIFY_LABEL,
+  applySkillVerifyVerdict,
   applyTransitions,
   archiveSkillDir,
   isPathInside,
   listSkills,
   loadLedger,
   parseSkillFrontmatter,
+  parseSkillVerifyVerdict,
   readSkillDetail,
   readWriteLedger,
   recordSkillUse,
@@ -29,6 +33,7 @@ import {
   runSkillManage,
   scanLiveSkills,
   skillReviewPrompt,
+  skillVerifyPrompt,
   skillsDir,
 } from '../lib/skill.js'
 
@@ -675,6 +680,193 @@ test('审查子代理工具限制：restrict 不认识 skill_manage 时剔掉它
         result: Promise.resolve({ stopReason: 'completed', output: [] }),
         dispose: async () => {},
       })
+    } finally {
+      h.cleanup()
+    }
+  })
+})
+
+test('复验：提示词列出改动前后，结论解析只认 keep/reject JSON', () => {
+  const prompt = skillVerifyPrompt(
+    'C:/skills',
+    [
+      { id: 'e1', action: 'write', skill: 'demo', path: 'SKILL.md', before: null },
+      { id: 'e2', action: 'patch', skill: 'demo', path: 'references/x.md', before: 'old text' },
+    ],
+    new Map([['demo/SKILL.md', 'new body'], ['demo/references/x.md', 'new ref']]),
+  )
+  assert.match(prompt, /id: e1 \| action: write \| file: demo\/SKILL\.md/)
+  assert.match(prompt, /new body/)
+  assert.match(prompt, /old text/)
+  assert.match(prompt, /拿不准就 reject/)
+  assert.deepEqual(parseSkillVerifyVerdict('{"keep":["e1"],"reject":["e2"]}'), { keep: ['e1'], reject: ['e2'] })
+  assert.deepEqual(parseSkillVerifyVerdict('```json\n{"keep":[],"reject":["e1"]}\n```'), { keep: [], reject: ['e1'] })
+  assert.equal(parseSkillVerifyVerdict('都还行'), null)
+  assert.equal(parseSkillVerifyVerdict('{"keep":"e1"}'), null)
+})
+
+test('复验结论应用：keep 保留，reject 回到审查前，解析失败整批回滚', async () => {
+  await withHome(async (memHome) => {
+    const folder = await writeSkill(memHome, 'demo')
+    const target = join(folder, 'SKILL.md')
+    const v1 = await readFile(target, 'utf8')
+    await noteSkillFileRead(memHome, target)
+    await runSkillManage(
+      memHome,
+      { action: 'write', name: 'demo', content: '---\nname: demo\ndescription: v2\n---\n\nbody-v2\n' },
+      { agentId: 'review-1' },
+    )
+    const e1 = (await readWriteLedger(memHome, 0)).at(-1)
+    assert.ok(e1.id, '账本条目要带 id')
+    assert.equal(e1.agent, 'review-1')
+
+    const rejected = await applySkillVerifyVerdict(memHome, [e1], { keep: [], reject: [e1.id] })
+    assert.equal(rejected.status, 'rejected')
+    assert.equal(await readFile(target, 'utf8'), v1)
+
+    await runSkillManage(
+      memHome,
+      { action: 'write', name: 'fresh', content: '---\nname: fresh\ndescription: x\n---\n\nnew\n' },
+      { agentId: 'review-2' },
+    )
+    const e2 = (await readWriteLedger(memHome, 0)).at(-1)
+    const approved = await applySkillVerifyVerdict(memHome, [e2], { keep: [e2.id], reject: [] })
+    assert.equal(approved.status, 'approved')
+    assert.match(await readFile(join(skillsDir(memHome), 'fresh', 'SKILL.md'), 'utf8'), /new/)
+
+    // null（解析失败 / 取消 / 超时）→ 新建文件也被删掉
+    const unparsed = await applySkillVerifyVerdict(memHome, [e2], null)
+    assert.equal(unparsed.status, 'unparsed')
+    await assert.rejects(() => readFile(join(skillsDir(memHome), 'fresh', 'SKILL.md'), 'utf8'))
+  })
+})
+
+test('后台审查写入后独立复验：reject 回滚、复验子代理只读、日志记 verify', async () => {
+  await withHome(async (memHome) => {
+    const target = join(skillsDir(memHome), 'newskill', 'SKILL.md')
+    let writtenId = ''
+    let verifySpec
+    let main
+    const verifyChildRules = []
+    const h = makeHarness({
+      resolveActivation: (spec) => {
+        if (spec.label === 'skill-review') {
+          return (async () => {
+            await runSkillManage(
+              memHome,
+              {
+                action: 'write',
+                name: 'newskill',
+                content: '---\nname: newskill\ndescription: Unverified.\n---\n\nDo the thing.\n',
+              },
+              { agentId: 'review-child' },
+            )
+            writtenId = (await readWriteLedger(memHome, 0)).at(-1).id
+            return {
+              childId: 'review-child',
+              result: Promise.resolve({ stopReason: 'completed', output: [{ type: 'text', text: 'saved newskill' }] }),
+              dispose: async () => {},
+            }
+          })()
+        }
+        verifySpec = spec
+        const vchild = makeAgent('verify-child', memHome, { subagent: true, parentSession: main.id })
+        h.emit('agent/created', { agent: vchild })
+        verifyChildRules.push(...vchild.restrictions)
+        return Promise.resolve({
+          childId: 'verify-child',
+          result: Promise.resolve({
+            stopReason: 'completed',
+            output: [{ type: 'text', text: JSON.stringify({ keep: [], reject: [writtenId] }) }],
+          }),
+          dispose: async () => {},
+        })
+      },
+    })
+    try {
+      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
+      main = makeAgent('sess-verify-1', memHome)
+      h.emit('agent/created', { agent: main })
+      await h.preStep(main, 1)
+      await h.preStep(main, 2)
+      h.emit('session/event', main.session, completedTurn(main))
+      await waitFor(async () => {
+        try {
+          return (await readFile(reviewLogPathOf(memHome), 'utf8')).includes('saved newskill')
+        } catch {
+          return false
+        }
+      })
+      assert.ok(writtenId, '审查应先经账本写入 skill')
+      assert.ok(verifySpec, '应起第二个复验子代理')
+      assert.equal(verifySpec.label, SKILL_VERIFY_LABEL)
+      assert.match(verifySpec.prompt[0].text, new RegExp(writtenId))
+      assert.match(verifySpec.prompt[0].text, /Do the thing/)
+      assert.deepEqual(verifyChildRules[0], { allow: [...SKILL_VERIFY_ALLOWED_TOOLS] })
+      await assert.rejects(() => readFile(target, 'utf8'), 'reject 的新建 skill 应被回滚删除')
+      const entry = JSON.parse((await readFile(reviewLogPathOf(memHome), 'utf8')).trim().split('\n').at(-1))
+      assert.equal(entry.verify.status, 'rejected')
+      assert.equal(entry.verify.rejected, 1)
+      assert.equal(entry.verify.rolledBack[0], 'newskill/SKILL.md')
+    } finally {
+      h.cleanup()
+    }
+  })
+})
+
+test('后台审查写入后独立复验：keep 保留改动，日志记 approved', async () => {
+  await withHome(async (memHome) => {
+    const target = join(skillsDir(memHome), 'kept', 'SKILL.md')
+    let writtenId = ''
+    let verifySpec
+    const h = makeHarness({
+      resolveActivation: (spec) => {
+        if (spec.label === 'skill-review') {
+          return (async () => {
+            await runSkillManage(
+              memHome,
+              { action: 'write', name: 'kept', content: '---\nname: kept\ndescription: Verified.\n---\n\nProven step.\n' },
+              { agentId: 'review-child' },
+            )
+            writtenId = (await readWriteLedger(memHome, 0)).at(-1).id
+            return {
+              childId: 'review-child',
+              result: Promise.resolve({ stopReason: 'completed', output: [{ type: 'text', text: 'saved kept' }] }),
+              dispose: async () => {},
+            }
+          })()
+        }
+        verifySpec = spec
+        return Promise.resolve({
+          childId: 'verify-child',
+          result: Promise.resolve({
+            stopReason: 'completed',
+            output: [{ type: 'text', text: JSON.stringify({ keep: [writtenId], reject: [] }) }],
+          }),
+          dispose: async () => {},
+        })
+      },
+    })
+    try {
+      registerSkillHooks(h.ctx, { skillReviewInterval: 2, skillReviewTimeoutMs: 0, skillReviewSettleMs: 0 })
+      const main = makeAgent('sess-verify-2', memHome)
+      h.emit('agent/created', { agent: main })
+      await h.preStep(main, 1)
+      await h.preStep(main, 2)
+      h.emit('session/event', main.session, completedTurn(main))
+      await waitFor(async () => {
+        try {
+          return (await readFile(reviewLogPathOf(memHome), 'utf8')).includes('saved kept')
+        } catch {
+          return false
+        }
+      })
+      assert.ok(verifySpec, '应起复验子代理')
+      assert.match(await readFile(target, 'utf8'), /Proven step/)
+      const entry = JSON.parse((await readFile(reviewLogPathOf(memHome), 'utf8')).trim().split('\n').at(-1))
+      assert.equal(entry.verify.status, 'approved')
+      assert.equal(entry.verify.kept, 1)
+      assert.equal(entry.verify.rejected, 0)
     } finally {
       h.cleanup()
     }
