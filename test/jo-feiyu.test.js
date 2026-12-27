@@ -20,6 +20,8 @@ import {
   fetchAtMessages,
   formatSystemSection,
   formatTaskPrompt,
+  getActiveJoFeiyuService,
+  inspectReplyVisibility,
   isRiskControlError,
   joFeiyuPaths,
   normalizeAtItem,
@@ -29,6 +31,7 @@ import {
   readBiliStatus,
   replyBiliComment,
   resolveDefaultWorkspace,
+  sanitizeBiliComment,
   truncateReply,
   withJsonFlag,
 } from '../lib/jo-feiyu.js'
@@ -129,6 +132,67 @@ test('最终回复提取、截断与提示词', () => {
   assert.match(task, /@小号 总结一下/)
   assert.match(task, /--config-dir "C:\/accounts\/acc-1"/)
   assert.match(task, /comment-reply/)
+})
+
+test('评论清洗：去表情包图片/外链/裸域名/Markdown，保留正文', () => {
+  const raw = [
+    '![主人，帮我总结这个视频](https://img.xn--pssy23gqgbz2d718b.com/thumbs/5a/5a77.webp)',
+    '',
+    '看完了～这个视频介绍 limit（github.com/Weidows/limit），参考 [文档](https://example.com/a)。',
+    '',
+    '```js',
+    'const a = 1',
+    '```',
+    '',
+    '**结论**：给重度任务套 `资源上限`。',
+  ].join('\n')
+  const cleaned = sanitizeBiliComment(raw)
+  assert.doesNotMatch(cleaned, /!\[|\]\(/)
+  assert.doesNotMatch(cleaned, /https?:\/\//)
+  assert.doesNotMatch(cleaned, /github\.com|example\.com/)
+  assert.doesNotMatch(cleaned, /\*\*|```/)
+  assert.match(cleaned, /看完了～这个视频介绍 limit/)
+  assert.match(cleaned, /参考 文档/)
+  assert.match(cleaned, /结论：给重度任务套 资源上限/)
+  assert.doesNotMatch(cleaned, /\n{3,}/)
+  // 只剩图片/链接时清洗为空，不会发空评论
+  assert.equal(sanitizeBiliComment('![x](https://a.com/b.webp)'), '')
+  assert.equal(sanitizeBiliComment('https://example.com/only-link'), '')
+  assert.equal([...sanitizeBiliComment('字'.repeat(1200))].length, 1000)
+
+  const task = formatTaskPrompt({
+    account: { uid: '222', name: '小号' },
+    msg: { bvid: 'BV1', uri: '', senderUid: '111', senderName: '大号', parentCommentId: '1', rootCommentId: '0', comment: 'x', contextTitle: '' },
+    configDir: 'C:/cfg',
+  })
+  assert.match(task, /不要贴表情包或 Markdown 图片/)
+  assert.match(task, /不要放链接\/网址/)
+})
+
+test('发完回复后的可见性检查：state=0 公开，state=17 仅自己可见', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'jo-vis-'))
+  try {
+    await writeFile(join(home, 'credential.json'), JSON.stringify({ sessdata: 'S', bili_jct: 'J', dedeuserid: '9' }), 'utf8')
+    const makeFetch = (state) => async (url) => {
+      if (String(url).includes('/web-interface/view')) {
+        return { json: async () => ({ code: 0, data: { aid: 123 } }) }
+      }
+      assert.match(String(url), /\/x\/v2\/reply\/reply\?type=1&oid=123&root=55&ps=50&pn=1/)
+      return {
+        json: async () => ({
+          code: 0,
+          data: { replies: [{ rpid_str: '777', state }, { rpid_str: '778', state: 0 }] },
+        }),
+      }
+    }
+    const payload = { bvid: 'BV1tM1BznEcC', parentId: '55', rootId: '0', rpid: '777' }
+    assert.deepEqual(await inspectReplyVisibility(home, payload, { fetchImpl: makeFetch(0) }), { visibility: 'public', state: 0 })
+    assert.deepEqual(await inspectReplyVisibility(home, payload, { fetchImpl: makeFetch(17) }), { visibility: 'hidden', state: 17 })
+    const missing = await inspectReplyVisibility(home, { ...payload, rpid: '999' }, { fetchImpl: makeFetch(0) })
+    assert.equal(missing.visibility, 'unknown')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
 })
 
 test('系统段进白名单，且不污染普通会话', () => {
@@ -293,6 +357,7 @@ test('整条链路：首次同步不处理历史 → 白名单 @ 开会话 → �
         replies.push({ configDir, payload })
         return { ok: true, newRpid: '777' }
       },
+      verifyReply: async () => ({ visibility: 'public', state: 0 }),
     })
     await service.init()
 
@@ -348,6 +413,7 @@ test('整条链路：首次同步不处理历史 → 白名单 @ 开会话 → �
 
     // 会话的系统段：账号、提示词、最高优先级说明
     const sessionId = created[0].sessionId
+    assert.equal(getActiveJoFeiyuService()?.knownTask(sessionId), true)
     const section = service.sectionText(sessionId)
     assert.match(section, /最高优先级/)
     assert.match(section, /回复要轻松点/)
@@ -366,6 +432,7 @@ test('整条链路：首次同步不处理历史 → 白名单 @ 开会话 → �
 
     const activity = service.snapshot().activity
     assert.ok(activity.some((entry) => entry.status === 'replied' && entry.sessionId === sessionId && entry.newRpid === '777'))
+    assert.match(activity.find((entry) => entry.status === 'replied').detail, /已公开/)
     assert.ok(activity.some((entry) => entry.status === 'ignored' && entry.senderUid === '999'))
     assert.equal(service.snapshot().accounts[0].authenticated, true)
   } finally {
@@ -430,6 +497,70 @@ test('回复失败时活动记为 failed，不抛到轮询外', async () => {
     const failed = service.snapshot().activity.find((entry) => entry.status === 'failed')
     assert.ok(failed)
     assert.match(failed.error, /评论区已关闭/)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('回复发出但 B 站返回仅自己可见时，动态记 reply-hidden 并带 state', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'jo-hidden-'))
+  try {
+    const memHome = join(home, 'mem')
+    await mkdir(joFeiyuPaths(memHome).dir, { recursive: true })
+    await writeFile(
+      joFeiyuPaths(memHome).state,
+      JSON.stringify({
+        accounts: [{ id: 'acc-test0003', label: '小号', uid: '333', name: '小号', createdAt: '2026-01-01T00:00:00.000Z' }],
+        seen: { 'acc-test0003': ['m0'] },
+        activity: [],
+        tasks: [],
+      }),
+      'utf8',
+    )
+    await writeFile(joFeiyuPaths(memHome).config, JSON.stringify({ enabled: true, whitelist: ['111'], prompt: '' }), 'utf8')
+    const ctx = {
+      get(name) {
+        if (name === 'sessionController') {
+          return {
+            async create(req) {
+              return { sessionId: req.sessionId }
+            },
+            async resolveAgent(id) {
+              return {
+                agent: {
+                  session: { id, readEvents: async () => [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '纯文本回答' }] } } }] },
+                  followup: () => {},
+                  whenIdle: async () => {},
+                },
+              }
+            },
+          }
+        }
+        return undefined
+      },
+      logger: { warn: () => {} },
+    }
+    const service = createJoFeiyuService(ctx, {
+      memHome,
+      dshHome: home,
+      pollIntervalMs: 0,
+      autoPoll: false,
+      fetchAt: async () => ({
+        items: [{ id: 'm1', senderUid: '111', senderName: '大号', comment: '任务', bvid: 'BV1tM1BznEcC', uri: '', parentCommentId: '1', rootCommentId: '0', contextTitle: '' }],
+        cursor: { isEnd: true },
+      }),
+      replyOf: async () => ({ ok: true, newRpid: '888' }),
+      verifyReply: async () => ({ visibility: 'hidden', state: 17 }),
+    })
+    await service.init()
+    await service.pollOnce({ force: true })
+    await service.whenTasksSettled()
+    const entry = service.snapshot().activity.find((item) => item.status === 'reply-hidden')
+    assert.ok(entry)
+    assert.equal(entry.newRpid, '888')
+    assert.match(entry.detail, /仅自己可见/)
+    assert.match(entry.detail, /state=17/)
+    service.dispose()
   } finally {
     await rm(home, { recursive: true, force: true })
   }
