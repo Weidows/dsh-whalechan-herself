@@ -161,7 +161,7 @@ npm test    # node --test，纯逻辑，不联网
 
 - **别 `import` `@deepseek-ai/*`**：插件是以 `link:` 装进 profile 的，裸包名从源码目录解析不到。工具用 `ctx.tools.register({ name, description, parameters, output, execute })` 注册裸定义（JSON Schema，同 MCP 工具）。
 - **预设里的插件表起源于 `standard`、之后做了多处定制（见「与 standard 的差异」），DSH 升级要跟着对一遍**：这是一份本仓库自己维护的完整清单，不会自动跟随 `standard` 更新。0.3.0 的 `skill-filesystem` 要挂 `<dsh-agent-preset>/skills`（否则没有内置 `dsh-doc` 技能），`standard` 里新增了 `tool-cordis` / `tool-document`，`tool-fs.applyPatch` 默认跟随 `edit`（不写就是开 `apply_patch`），`tool-subagent-control` 配 `interrupt: false`，`tool-plugin-manager/tools` 按 `ctx.get('profileContext')` 决定是否禁用。只要有一行的 `name` 解析不到或配置键非法，**整个预设**在预设选择器里就是「加载失败」，不是少一个工具。对齐方法：从 app.asar（或 `npm pack @deepseek-ai/dsh-web-app@<版本>`）里取 `presets/standard.patch.yml` 逐行比。
-- **`engines.dsh` 写运行版本的预发布范围**：semver 规定预发布版本只匹配同一 `major.minor.patch` 且带预发布标签的范围；`>=0.2.2-0` 放行 `0.2.2-rc.x` 却拒绝 `0.3.0-rc.2`。当前目标 0.4.x，写 `^0.4.0-rc.1`（同时放行 rc 和正式版）。
+- **`engines.dsh` 写真实支持的最低版本到下一破坏版本之前**：本插件最初在 0.2.0 开发，现在写 `>=0.2.0 <0.5.0-0`（DSH 检查时开启 includePrerelease，0.2.0 及之后的 0.3/0.4 预发布与正式版都能匹配，0.5.0 的预发布和正式版都拒绝）。只写 `^0.4.0-rc.1` 会把老版本用户挡在外面。
 - **宿主端必须声明 `dsh.bundle.patch`**，否则 0.2.1 直接把整包 skip（预设不出现、工具不注册）。
 - **客户端 bundle 不是 ESM**：`window.__ModuleLoader__.load({ id, factory })` 自注册，`id` 等于包名；同一面板里用 `sidebar.panellist` + `main`，不再注册独立的 `settings.section`。
 - **带客户端 bundle 的那行要挂在 profile 根上**（`config.uiOnly`）：0.2.1 的客户端模块只扫 profile 级 loader 行，预设里的子行不会产生 client bundle；这行同时提供配置和图片路由，但不塞工具和掷骰。

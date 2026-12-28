@@ -5,7 +5,7 @@
 [![release](https://img.shields.io/github/v/release/Weidows/dsh-whalechan-herself?style=flat-square)](https://github.com/Weidows/dsh-whalechan-herself/releases)
 [![tests](https://img.shields.io/github/actions/workflow/status/Weidows/dsh-whalechan-herself/release.yml?style=flat-square&label=tests)](https://github.com/Weidows/dsh-whalechan-herself/actions)
 [![license](https://img.shields.io/github/license/Weidows/dsh-whalechan-herself?style=flat-square)](LICENSE)
-[![dsh](https://img.shields.io/badge/DSH-%E2%89%A5%200.4.0--rc.1-4B8BF5?style=flat-square)](https://github.com/deepseek-ai/dsh)
+[![dsh](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.0%20%3C%200.5.0--0-4B8BF5?style=flat-square)](https://github.com/deepseek-ai/dsh)
 [![node](https://img.shields.io/badge/node-%E2%89%A5%2020-339933?style=flat-square)](https://nodejs.org)
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/weidows/dsh-whalechan-herself)
 
